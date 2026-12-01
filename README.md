@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Musée 2046, les réussites de l'Humanité
 
-## Getting Started
+Nuit de l'Info 2026. Vous écrivez n'importe quoi dans le prompt d'une IA obscure, vous partez en 2046 et vous visitez, en défilant, un musée suspendu dans l'espace : six salles, une frise de vingt ans de vraies réussites, un tunnel vers vos souvenirs du futur.
 
-First, run the development server:
+## Lancer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # export statique dans out/, à déposer sur n'importe quel hébergeur
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Comment c'est construit
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Next.js 16**, export statique (`output: "export"`).
+- **three.js** : un seul nuage de 26 000 particules qui se transforme en chaque œuvre (ADN, sursaut radio, trou noir, miroir de James-Webb, engrenages, Terre, texte), un champ d'étoiles infini qui s'étire en traînées avec la vitesse, un tunnel temporel, bloom et aberration chromatique.
+- **Les textes sont du vrai HTML placé dans le monde 3D** (même calcul que le `CSS3DRenderer` de three.js) : la caméra vole à travers eux. Ils restent nets, sélectionnables et lisibles par les lecteurs d'écran.
+- **Lenis + GSAP** : Lenis lisse le défilement natif, GSAP pilote une seule boucle d'animation pour le défilement, la caméra, les lettres et le rendu, sans aucune désynchronisation.
+- Le défilement est une timeline : `src/engine/path.ts` décrit chaque arrêt (position de caméra, focale, roulis, forme du nuage, année).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Fichier | Rôle |
+|---|---|
+| `src/content/visit.ts` | Tous les textes des salles, la frise, les sources |
+| `src/components/Museum.tsx` | Le HTML : plaques, interface, plan de la visite |
+| `src/engine/path.ts` | La chorégraphie de la caméra |
+| `src/engine/shapes.ts` | Les formes que prend le nuage de particules |
+| `src/engine/scene.ts` | La scène three.js et ses shaders |
+| `src/engine/start.ts` | La boucle : défilement, caméra, plaques 3D, interface |
 
-## Learn More
+## Accessibilité
 
-To learn more about Next.js, take a look at the following resources:
+- **Mode calme** (bouton en haut à droite, activé d'office si le système demande moins d'animations) : le même musée en page de lecture classique, la 3D se contente de suivre doucement.
+- Sans JavaScript ou sans WebGL, la page s'affiche directement en mode calme.
+- Navigation au clavier, plan de la visite en boîte de dialogue native, contrastes vérifiés, `lang="fr"`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Licence
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Code sous licence MIT. Polices Big Shoulders et Newsreader sous licence SIL OFL, auto-hébergées. Aucune image externe : tout le décor est généré par le code. Tout ce qui est daté après 2026 est une fiction, signalée comme telle sur la page ; les faits réels sont sourcés dans le site.
