@@ -1,49 +1,881 @@
+/* Night and moon come from the Nuit de l'Info's own identity; cobalt is the haze of deep space. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --night: #060a24;
+  --night-2: #0b1338;
+  --cobalt: #3d6bff;
+  --moon: #f2d46b;
+  --star: #e9eef7;
+  --dust: #9aa3c8;
+  --line: rgba(233, 238, 247, 0.18);
+  --gutter: clamp(1rem, 3vw, 2rem);
+  --display: var(--font-display), "Arial Narrow", sans-serif;
+  --text: var(--font-text), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-html {
-  height: 100%;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
 body {
-  max-width: 100vw;
-  overflow-x: hidden;
+  margin: 0;
+  background: var(--night);
+  color: var(--star);
 }
 
 body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--text);
+  font-size: 1.1875rem;
+  line-height: 1.58;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
+/* No scrollbar in either mode: it keeps the viewport the same width, which the mode-switch transition needs. */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+
+::selection {
+  background: var(--moon);
+  color: var(--night);
+}
+
+:focus-visible {
+  outline: 2px solid var(--moon);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  margin: 0;
+  text-wrap: balance;
+}
+
+p {
   margin: 0;
 }
 
-a {
-  color: inherit;
+.skip {
+  position: fixed;
+  left: var(--gutter);
+  top: -4rem;
+  z-index: 60;
+  padding: 0.7rem 1.1rem;
+  background: var(--moon);
+  color: var(--night);
+  font-family: var(--display);
+  font-weight: 700;
+  border-radius: 999px;
   text-decoration: none;
 }
+.skip:focus {
+  top: var(--gutter);
+}
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+/* ---------- The 3D world ---------- */
+
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+}
+
+.world {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* clip, unlike hidden, cannot be scrolled by focus or scrollIntoView, which would tear the 3D world apart */
+  overflow: clip;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.cam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-style: preserve-3d;
+}
+
+.plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  --p: 0;
+}
+.plate.is-live {
+  pointer-events: auto;
+}
+/* A soft pool of night behind each text so it reads over the brightest particles. */
+.plate::before {
+  content: "";
+  position: absolute;
+  inset: -22% -16%;
+  background: radial-gradient(closest-side, rgba(4, 7, 25, 0.88), rgba(4, 7, 25, 0.62) 55%, rgba(4, 7, 25, 0));
+  opacity: var(--p);
+  pointer-events: none;
+}
+.plate [data-split],
+.plate [data-split] .w {
+  transform-style: preserve-3d;
+}
+.plate [data-split] .c {
+  will-change: transform, opacity;
+}
+
+.track {
+  position: relative;
+  z-index: -1;
+}
+
+/* ---------- Plates ---------- */
+
+.plate--hero {
+  width: min(62rem, 92vw);
+  text-align: center;
+}
+.hero__title {
+  font-size: clamp(3.4rem, 8.4vw, 8.6rem);
+  font-weight: 900;
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  font-variation-settings: "opsz" 72;
+}
+.hero__dates {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  letter-spacing: 0.04em;
+  color: var(--moon);
+  margin-top: 1.1rem;
+}
+
+.prompt {
+  margin: clamp(1.8rem, 4vh, 3rem) auto 0;
+  max-width: 40rem;
+  text-align: left;
+}
+.prompt label {
+  display: block;
+  font-style: italic;
+  color: var(--dust);
+  font-size: 1.05rem;
+  margin-bottom: 0.6rem;
+}
+.prompt__line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgba(233, 238, 247, 0.45);
+  padding-bottom: 0.5rem;
+}
+.prompt__caret {
+  font-family: var(--display);
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--moon);
+}
+.prompt input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: var(--star);
+  font-family: var(--text);
+  font-style: italic;
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  caret-color: var(--moon);
+  padding: 0.4rem 0;
+}
+.prompt input::placeholder {
+  color: var(--dust);
+  opacity: 0.8;
+}
+.prompt input:focus-visible {
+  outline: none;
+}
+.prompt__line:focus-within {
+  border-bottom-color: var(--moon);
+}
+
+.plate--giga {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 900px;
+  line-height: 0.8;
+  letter-spacing: -0.02em;
+  color: var(--moon);
+  white-space: nowrap;
+  font-variation-settings: "opsz" 72;
+  visibility: hidden;
+}
+.plate--giga::before {
+  display: none;
+}
+
+.plate--room {
+  width: min(34rem, 88vw);
+}
+.plate--room h2 {
+  font-size: clamp(2.6rem, 4.4vw, 4.6rem);
+  line-height: 0.92;
+  letter-spacing: -0.005em;
+  font-variation-settings: "opsz" 72;
+  margin-bottom: 1.1rem;
+}
+.room {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+  color: var(--moon);
+}
+.room__n {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.03em;
+}
+.room__name {
+  font-style: italic;
+  font-size: 1.15rem;
+}
+.wall {
+  max-width: 34em;
+  color: rgba(233, 238, 247, 0.92);
+}
+.wall + .wall {
+  margin-top: 0.9rem;
+}
+.wall--moon {
+  color: var(--moon);
+  font-style: italic;
+}
+
+.cartel {
+  margin: 1.4rem 0 0;
+  font-size: 1rem;
+}
+.cartel div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+.cartel dt {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--dust);
+}
+.cartel dd {
+  margin: 0;
+}
+
+.tag {
+  display: inline-block;
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--moon);
+  border: 1px dashed rgba(242, 212, 107, 0.6);
+  border-radius: 999px;
+  padding: 0.15rem 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.inventions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.inventions li {
+  display: grid;
+  grid-template-columns: 4.2rem 1fr;
+  column-gap: 1rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+.inventions__year {
+  grid-row: span 2;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.6rem;
+  line-height: 1.1;
+  color: var(--moon);
+}
+.inventions strong {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: 0.01em;
+}
+.inventions li span:last-child {
+  font-size: 1.02rem;
+  color: rgba(233, 238, 247, 0.88);
+}
+
+.plate--card {
+  width: min(21rem, 80vw);
+}
+.card__year {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 4.6rem;
+  line-height: 0.85;
+  color: var(--moon);
+  font-variation-settings: "opsz" 72;
+}
+.plate--card h3 {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0.6rem 0 0.5rem;
+}
+.plate--card p:last-child {
+  font-size: 1.02rem;
+  color: rgba(233, 238, 247, 0.9);
+}
+
+.plate--end {
+  width: min(44rem, 90vw);
+  text-align: center;
+}
+.plate--end h2 {
+  font-size: clamp(2.8rem, 5.6vw, 5.6rem);
+  line-height: 0.9;
+  margin-bottom: 1rem;
+  font-variation-settings: "opsz" 72;
+}
+.plate--end .wall {
+  margin: 0 auto;
+}
+.end__actions {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-top: 1.6rem;
+}
+.credits {
+  margin-top: 1.6rem;
+  font-size: 0.85rem;
+  color: var(--dust);
+}
+
+/* ---------- Controls ---------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgba(233, 238, 247, 0.32);
+  border-radius: 999px;
+  background: rgba(6, 10, 36, 0.35);
+  color: var(--star);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
+}
+.pill:hover {
+  background: rgba(233, 238, 247, 0.1);
+  border-color: rgba(233, 238, 247, 0.6);
+}
+.pill:active {
+  transform: translateY(1px);
+}
+.pill[aria-pressed="true"],
+.pill--moon {
+  background: var(--moon);
+  border-color: var(--moon);
+  color: var(--night);
+}
+.pill--moon:hover,
+.pill[aria-pressed="true"]:hover {
+  background: #f8e08a;
+  border-color: #f8e08a;
+}
+
+/* ---------- HUD ---------- */
+
+.hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: var(--gutter);
+  pointer-events: none;
+}
+.hud > * {
+  pointer-events: auto;
+}
+.brand {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.45rem;
+  letter-spacing: 0.01em;
+  color: var(--star);
+  text-decoration: none;
+}
+.brand__mark {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  box-shadow: inset -0.32rem 0.12rem 0 0 var(--moon);
+  transform: rotate(-20deg);
+}
+.narrow {
+  display: none;
+}
+.hud__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.meter {
+  position: fixed;
+  left: var(--gutter);
+  bottom: calc(var(--gutter) + 0.6rem);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.meter__year {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 4vw, 3.4rem);
+  line-height: 0.9;
+  color: var(--moon);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "opsz" 72;
+}
+
+.cue {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--gutter) + 0.4rem);
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--dust);
+  pointer-events: none;
+}
+.cue::after {
+  content: "";
+  width: 1px;
+  height: 2.6rem;
+  background: linear-gradient(var(--moon), transparent);
+  transform-origin: top;
+  animation: cue 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes cue {
+  0% {
+    transform: scaleY(0);
+  }
+  50% {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+  51% {
+    transform-origin: bottom;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+}
+
+/* ---------- Boot veil ---------- */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background: var(--night);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 1s ease, visibility 0s linear 1s;
+}
+.js.booting .boot {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+.boot__text {
+  font-style: italic;
+  color: var(--dust);
+}
+.boot__bar {
+  width: 10rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--moon), transparent);
+  background-size: 200% 100%;
+  animation: boot 1.4s linear infinite;
+}
+@keyframes boot {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---------- Calm mode: the same museum as a quiet, readable page ---------- */
+
+.calm .world {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+  perspective: none !important;
+  pointer-events: auto;
+}
+.calm .cam {
+  position: relative;
+  transform: none !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 22vh var(--gutter) 12vh;
+}
+.calm .plate {
+  position: relative;
+  transform: none !important;
+  margin: 0 auto 26vh;
+  pointer-events: auto;
+  --p: 1;
+}
+.calm .plate--giga,
+.calm .track,
+.calm .cue {
+  display: none;
+}
+.calm .plate--card {
+  margin-bottom: 10vh;
+}
+.calm .plate--card + .plate--room {
+  margin-top: 26vh;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 760px) {
+  body {
+    font-size: 1.0625rem;
+  }
+  .hud__actions .pill {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.98rem;
+  }
+  .brand {
+    font-size: 1.2rem;
+  }
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: inline;
+  }
+  .credits {
+    display: none;
+  }
+  .wall {
+    font-size: 1rem;
+  }
+  .cartel {
+    font-size: 0.92rem;
+    margin-top: 1rem;
+  }
+  .cartel div {
+    padding: 0.35rem 0;
+  }
+  .prompt__line {
+    flex-wrap: wrap;
+  }
+  .prompt__line .pill {
+    width: 100%;
+    justify-content: center;
+  }
+  .cartel div {
+    grid-template-columns: 5.5rem 1fr;
+  }
+  }
+
+@media (prefers-reduced-motion: reduce) {
+  .cue::after,
+  .boot__bar {
+    animation: none;
+  }
+}
+
+/* ---------- Switching between flight and calm ---------- */
+
+::view-transition-group(root) {
+  animation-duration: 1.15s;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: vt-open 1.15s cubic-bezier(0.76, 0, 0.18, 1) both;
+}
+::view-transition-old(root) {
+  animation: vt-recede 1.15s cubic-bezier(0.76, 0, 0.18, 1) both;
+}
+@keyframes vt-open {
+  from {
+    clip-path: circle(0 at var(--vx, 90%) var(--vy, 4%));
+    filter: brightness(2.2) saturate(0.6);
+  }
+  60% {
+    filter: brightness(1.15);
+  }
+  to {
+    clip-path: circle(150vmax at var(--vx, 90%) var(--vy, 4%));
+    filter: none;
+  }
+}
+@keyframes vt-recede {
+  to {
+    transform: scale(0.94);
+    filter: blur(8px) brightness(0.5);
+  }
+}
+
+/* ---------- Step buttons ---------- */
+
+.stepper {
+  position: fixed;
+  right: var(--gutter);
+  bottom: calc(var(--gutter) + 0.6rem);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.stepper__btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(233, 238, 247, 0.32);
+  background: rgba(6, 10, 36, 0.45);
+  backdrop-filter: blur(8px);
+  color: var(--star);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.2s;
+}
+.stepper__btn svg,
+.sheet__close svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stepper__btn:hover {
+  background: var(--moon);
+  border-color: var(--moon);
+  color: var(--night);
+}
+.stepper__btn:first-child:hover {
+  transform: translateY(-2px);
+}
+.stepper__btn:last-child:hover {
+  transform: translateY(2px);
+}
+
+/* ---------- Sheets (plan, sources) ---------- */
+
+.sheet {
+  --ease: cubic-bezier(0.76, 0, 0.24, 1);
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(32rem, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: clamp(1.25rem, 4vh, 2.5rem) clamp(1.25rem, 3vw, 2.5rem);
+  overflow-y: auto;
+  background: rgba(8, 13, 44, 0.9);
+  backdrop-filter: blur(22px) saturate(1.2);
+  border: 0;
+  border-left: 1px solid var(--line);
+  color: var(--star);
+  clip-path: inset(0 0 0 100%);
+  transition: clip-path 0.7s var(--ease), overlay 0.7s allow-discrete, display 0.7s allow-discrete;
+}
+.sheet[open] {
+  clip-path: inset(0 0 0 0);
+}
+@starting-style {
+  .sheet[open] {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+.sheet::backdrop {
+  background: rgba(3, 5, 18, 0);
+  backdrop-filter: blur(0);
+  transition: background-color 0.6s, backdrop-filter 0.6s, overlay 0.7s allow-discrete, display 0.7s allow-discrete;
+}
+.sheet[open]::backdrop {
+  background: rgba(3, 5, 18, 0.55);
+  backdrop-filter: blur(6px);
+}
+@starting-style {
+  .sheet[open]::backdrop {
+    background: rgba(3, 5, 18, 0);
+    backdrop-filter: blur(0);
+  }
+}
+.sheet__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.sheet__head h2 {
+  font-size: 2.3rem;
+  font-variation-settings: "opsz" 72;
+}
+.sheet__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(233, 238, 247, 0.32);
+  background: none;
+  color: var(--star);
+  cursor: pointer;
+  transition: transform 0.4s var(--ease), background-color 0.2s, color 0.2s;
+}
+.sheet__close:hover {
+  transform: rotate(90deg);
+  background: var(--moon);
+  color: var(--night);
+}
+.sheet__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Each line slides in after the one above it, and all leave together. */
+.sheet__list li {
+  border-top: 1px solid var(--line);
+  opacity: 0;
+  transform: translateX(3rem);
+  transition: opacity 0.3s, transform 0.4s var(--ease);
+}
+.sheet[open] .sheet__list li {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.5s calc(var(--i) * 45ms + 0.25s), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 45ms + 0.25s);
+}
+@starting-style {
+  .sheet[open] .sheet__list li {
+    opacity: 0;
+    transform: translateX(3rem);
+  }
+}
+.sheet__stop,
+.sheet__link {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.85rem 0;
+  background: none;
+  border: 0;
+  color: var(--star);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+  line-height: 1.1;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.25s, padding-left 0.35s var(--ease);
+}
+.sheet__link {
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: 1.05rem;
+  padding: 0.7rem 0;
+}
+.sheet__stop::before,
+.sheet__link::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0.9rem;
+  height: 2px;
+  background: var(--moon);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease);
+}
+.sheet__stop:hover,
+.sheet__link:hover,
+.sheet__stop[aria-current] {
+  color: var(--moon);
+  padding-left: 1.5rem;
+}
+.sheet__stop:hover::before,
+.sheet__link:hover::before,
+.sheet__stop[aria-current]::before {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet::backdrop,
+  .sheet__list li {
+    transition: none !important;
   }
 }
