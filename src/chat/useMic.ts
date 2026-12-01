@@ -1,12 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Lang } from "@/content/visit";
 
 const MAX_MS = 60_000;
 export type MicState = "idle" | "starting" | "recording" | "transcribing";
 // One attempt, from button press to text. Cancelling drops it, so its late callbacks know they are stale.
 type Take = { abort: AbortController; rec?: MediaRecorder };
+const ERRORS = {
+  fr: {
+    busy: "Trop de demandes à la fois. Réessayez dans un instant.",
+    silent: "Je n'ai rien entendu. Réessayez.",
+    failed: "La transcription a échoué. Réessayez ou tapez votre question.",
+    noMic: "Micro indisponible. Vérifiez l'autorisation du navigateur.",
+  },
+  en: {
+    busy: "Too many requests at once. Try again in a moment.",
+    silent: "I didn't hear anything. Try again.",
+    failed: "Transcription failed. Try again or type your question.",
+    noMic: "Microphone unavailable. Check the browser's permission.",
+  },
+};
 
 // Records a spoken question and hands back its transcription (src/app/api/transcribe/route.ts).
-export function useMic(onText: (text: string) => void) {
+export function useMic(lang: Lang, onText: (text: string) => void) {
+  const e = ERRORS[lang];
   const [state, setState] = useState<MicState>("idle");
   const [error, setError] = useState("");
   const takeRef = useRef<Take | null>(null);
@@ -58,14 +74,14 @@ export function useMic(onText: (text: string) => void) {
           const res = await fetch("/api/transcribe", { method: "POST", body, signal: take.abort.signal });
           const text = await res.text();
           if (takeRef.current !== take) return;
-          if (res.status === 429) return end("Trop de demandes à la fois. Réessayez dans un instant.");
+          if (res.status === 429) return end(e.busy);
           if (!res.ok) throw new Error(text);
-          end(text ? "" : "Je n'ai rien entendu. Réessayez.");
+          end(text ? "" : e.silent);
           if (text) onText(text);
         } catch (err) {
           if (takeRef.current !== take) return;
           console.error("Micro:", err);
-          end("La transcription a échoué. Réessayez ou tapez votre question.");
+          end(e.failed);
         }
       };
       rec.start();
@@ -75,7 +91,7 @@ export function useMic(onText: (text: string) => void) {
       release();
       if (takeRef.current !== take) return;
       console.warn("Micro:", err); // usually a refused permission, not a bug
-      end("Micro indisponible. Vérifiez l'autorisation du navigateur.");
+      end(e.noMic);
     }
   };
 

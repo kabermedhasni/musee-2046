@@ -713,3 +713,51 @@ body:has(.guide__panel.is-open) .stepper {
     animation: none;
   }
 }
+
+/* ---------- Phones ---------- */
+
+/* The panel takes the whole screen, sized to what the keyboard leaves visible (Guide.tsx sets --vv-*).
+   No glass blur here: blurring the live 3D scene behind a full-screen panel makes phones stutter. */
+@media (max-width: 760px) {
+  .guide__panel {
+    top: var(--vv-top, 0px);
+    right: 0;
+    bottom: auto;
+    left: 0;
+    width: auto;
+    height: var(--vv-h, 100dvh);
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(180deg, #0f1848, #060a24 45%);
+    backdrop-filter: none;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .guide__panel::before {
+    display: none;
+  }
+  .guide__head {
+    padding: 0.7rem 0.6rem 0.7rem 1rem;
+  }
+  .guide__status {
+    white-space: nowrap;
+  }
+  .guide__log {
+    padding: 1rem;
+  }
+  .guide__msg {
+    max-width: 92%;
+  }
+  .guide__note {
+    min-height: 0;
+    margin-top: 0.35rem;
+  }
+  .guide__hello {
+    max-width: min(15.5rem, calc(100vw - 2 * var(--gutter) - 72px));
+  }
+  /* The museum under the open panel must not scroll: iOS slides the page when the keyboard opens. */
+  html:has(.guide__panel.is-open),
+  html:has(.guide__panel.is-open) body {
+    overflow: hidden;
+  }
+}

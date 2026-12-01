@@ -5,6 +5,7 @@ import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import Lenis from "lenis";
 import { Path, newPose, smooth } from "./path";
 import { createScene } from "./scene";
+import { reachOf, swipeStarts } from "./swipe";
 
 gsap.registerPlugin(SplitText, ScrambleTextPlugin);
 
@@ -17,6 +18,8 @@ export interface Engine {
   mend(stage: number, progress: number): void;
   /** Rewrites the closing particle words. */
   write(text: string): void;
+  /** Call once React has drawn the plates again in another language: their new text takes their place. */
+  retext(): void;
   destroy(): void;
 }
 
@@ -58,9 +61,15 @@ function objectCSS(m: THREE.Matrix4) {
   return `matrix3d(${eps(e[0])},${eps(e[1])},${eps(e[2])},${eps(e[3])},${eps(-e[4])},${eps(-e[5])},${eps(-e[6])},${eps(-e[7])},${eps(e[8])},${eps(e[9])},${eps(e[10])},${eps(e[11])},${eps(e[12])},${eps(e[13])},${eps(e[14])},${eps(e[15])})`;
 }
 
-const idle: Engine = { goTo() {}, launch() {}, stage: () => 0, setCalm() {}, mend() {}, write() {}, destroy() {} };
+const idle: Engine = { goTo() {}, launch() {}, stage: () => 0, setCalm() {}, mend() {}, write() {}, retext() {}, destroy() {} };
 
-export async function start(root: HTMLElement, family: string, startCalm: boolean, alive: () => boolean): Promise<Engine> {
+export async function start(
+  root: HTMLElement,
+  family: string,
+  startCalm: boolean,
+  alive: () => boolean,
+  onSection: (plate: HTMLElement | null) => void, // the text now in view, or null in flight
+): Promise<Engine> {
   const html = document.documentElement;
   const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
   const canvas = $<HTMLCanvasElement>("canvas.scene");
@@ -69,6 +78,8 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   const track = $<HTMLElement>(".track");
   const hudYear = $<HTMLElement>("[data-hud=year]");
   const cue = $<HTMLElement>(".cue");
+  const hudActions = $<HTMLElement>(".hud__actions");
+  const meter = $<HTMLElement>(".meter");
 
   await Promise.race([document.fonts.load(`800 100px ${family}`), new Promise((r) => setTimeout(r, 2500))]);
   // React dev mode mounts twice; the first mount must not touch the DOM.
@@ -84,8 +95,8 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   let calm = startCalm || !scene;
   const camera = scene?.camera ?? new THREE.PerspectiveCamera();
 
-  // Plates: real DOM text placed inside the 3D world.
-  const plates: Plate[] = [...root.querySelectorAll<HTMLElement>(".plate")].map((el) => {
+  // Plates: real DOM text placed inside the 3D world. Collected again when the language changes them.
+  const collect = (): Plate[] => [...root.querySelectorAll<HTMLElement>(".plate")].map((el) => {
     const d = el.dataset;
     const stage = num(d.stage, 0);
     const kind = d.kind ?? "plate";
@@ -100,6 +111,7 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
     const rise = el.querySelectorAll("[data-rise]");
     if (rise.length) tl.from(rise, { opacity: 0, z: -160, y: 30, duration: 0.45, stagger: 0.07 }, split ? 0.18 : 0);
     const win: [number, number] = [num(d.in, stage - 0.75), num(d.out, stage + 0.6)];
+    el.classList.add("is-live"); // matches live: true below, so the first frame really settles both (a plate drawn again has neither)
     return {
       el,
       stage,
@@ -120,16 +132,40 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
       last: -1,
       focusables: [...el.querySelectorAll<HTMLElement>("a,button,input,summary")],
       live: true,
-      scramble: [...el.querySelectorAll<HTMLElement>("[data-scramble]")].map((s) => ({ el: s, text: s.textContent ?? "" })),
+      // data-text keeps the real words for the narrator while the letters are scrambled.
+      scramble: [...el.querySelectorAll<HTMLElement>("[data-scramble]")].map((s) => ({ el: s, text: (s.dataset.text = s.textContent ?? "") })),
       scrambled: false,
     };
   });
-  const cards = plates.filter((p) => p.kind === "card");
+  let plates = collect();
+  let cards = plates.filter((p) => p.kind === "card");
   // Rooms whose memory starts broken: 0 = scattered, 1 = whole.
   const mends = new Map(plates.filter((p) => p.el.dataset.fragile !== undefined).map((p) => [p.stage, { v: 0 }]));
   const brokenOf = (k: number) => 1 - (mends.get(k)?.v ?? 1);
 
-  const lenis = new Lenis({ autoRaf: false, lerp: 0.075, wheelMultiplier: 0.9, smoothWheel: !calm, syncTouch: false });
+  // One swipe goes at most to the next room or titled section, so none is skipped; the next swipe leaves it at once.
+  const stops = plates.filter((p) => p.kind !== "giga" && p.kind !== "card").map((p) => path.scrollOf(p.stage));
+  const starts = swipeStarts();
+  let reach: [number, number] | null = null; // screens the current swipe may travel between
+  // Pulls a smoothed scroll back inside the swipe's reach; native scrolling (keyboard) is left alone.
+  function hold() {
+    if (!reach || lenis.isScrolling !== "smooth") return;
+    const y = Math.min(reach[1] * unit, Math.max(reach[0] * unit, lenis.targetScroll));
+    if (Math.abs(y - lenis.targetScroll) > 0.5) lenis.scrollTo(y, { programmatic: false, lerp: lenis.options.lerp });
+  }
+  function onSwipe({ deltaY, event }: { deltaY: number; event: WheelEvent | TouchEvent }) {
+    // Two fingers, or a page already zoomed in, belong to the browser.
+    if ("touches" in event && (event.touches.length > 1 || (window.visualViewport?.scale ?? 1) > 1.01)) return false;
+    if (calm || lenis.isLocked) return true;
+    if (event.type === "touchstart") reach = reachOf(stops, lenis.scroll / unit);
+    else if (event.type === "wheel" && deltaY && starts(deltaY, event.timeStamp)) {
+      hold(); // events since the last frame may have run past the old limit: settle that before setting the next
+      reach = reachOf(stops, lenis.targetScroll / unit);
+    }
+    return true;
+  }
+  // syncTouch lets the same limit hold a phone's momentum, which native scrolling would carry past a room.
+  const lenis = new Lenis({ autoRaf: false, lerp: 0.075, wheelMultiplier: 0.9, smoothWheel: !calm, syncTouch: !calm, virtualScroll: onSwipe });
 
   // Layout
   // The DOM world's perspective origin is the viewport centre: measure the real viewport, not innerWidth.
@@ -137,6 +173,8 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   let W = viewW();
   let H = window.innerHeight;
   let unit = H;
+  // On a phone, the band of screen between the top buttons and the year counter, in px from the top.
+  let free: [number, number] = [0, H];
   const probe = new THREE.PerspectiveCamera();
   const probePose = newPose();
   const m4 = new THREE.Matrix4();
@@ -179,9 +217,18 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
       // A side plate hugs its gutter so it never touches the screen edge, whatever the width.
       const side = Math.sign(narrow ? p.axm : p.ax);
       const ax = side * Math.max(0, 1 - (2 * Math.max(24, W * 0.06) + el.offsetWidth) / W);
-      v3.set(ax * halfW, (narrow ? p.aym : p.ay) * halfH, -p.d).applyQuaternion(probe.quaternion).add(probe.position);
+      // A plate too tall for a phone's free band is centred in it, and shrunk if it still would not fit.
+      let ay = narrow ? p.aym : p.ay;
+      let fit = 1;
+      if (narrow) {
+        fit = Math.min(1, (free[1] - free[0]) / el.offsetHeight);
+        const mid = (H / 2) * (1 - ay);
+        const half = (el.offsetHeight * fit) / 2;
+        if (mid - half < free[0] || mid + half > free[1]) ay = 1 - (free[0] + free[1]) / H;
+      }
+      v3.set(ax * halfW, ay * halfH, -p.d).applyQuaternion(probe.quaternion).add(probe.position);
       tilt.copy(probe.quaternion).multiply(new THREE.Quaternion().setFromEuler(euler.set(0, p.ry, p.rz)));
-      m4.compose(v3, tilt, s3.setScalar(p.d / px));
+      m4.compose(v3, tilt, s3.setScalar((fit * p.d) / px));
     }
     el.style.transformOrigin = `${ox}px ${oy}px`;
     el.style.transform = `translate(${-ox}px,${-oy}px) ${objectCSS(m4)}`;
@@ -199,6 +246,8 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
     camEl.style.width = `${W}px`;
     camEl.style.height = `${H}px`;
     track.style.height = `${path.total * unit + H}px`;
+    // Offsets, not bounding boxes: the HUD may still be sliding in. Both are fixed to the viewport.
+    free = [hudActions.offsetTop + hudActions.offsetHeight + 12, Math.min(H, meter.offsetTop) - 12];
     plates.forEach(place);
     if (keepStage && !calm) lenis.scrollTo(before * unit, { immediate: true, force: true });
   }
@@ -267,6 +316,8 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
     calm = on || !scene;
     html.classList.toggle("calm", calm);
     lenis.options.smoothWheel = !calm;
+    lenis.options.syncTouch = !calm;
+    reach = null;
     try {
       localStorage.setItem("musee-calm", calm ? "1" : "0");
     } catch {}
@@ -329,6 +380,20 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
     }
   }
 
+  // The text in view: the readable plate nearest the camera, kept until it has faded well away.
+  let inView: Plate | null = null;
+  function updateSection(s: number) {
+    let next: Plate | null = null;
+    if (calm) next = plates.find((p) => p.kind !== "giga" && p.stage === calmTarget) ?? null;
+    else {
+      for (const p of plates) if (p.kind !== "giga" && p.last > 0.7 && (!next || Math.abs(p.stage - s) < Math.abs(next.stage - s))) next = p;
+      if (!next && inView && inView.last > 0.35) next = inView;
+    }
+    if (next === inView) return;
+    inView = next;
+    onSection(next?.el ?? null);
+  }
+
   function updateHud(s: number, t: number) {
     let year = pose.year;
     if (s > 7 && s < 8 && cards.length) {
@@ -344,6 +409,8 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   let calmStage = 0;
   let glide: { from: number; to: number; y0: number; y1: number } | null = null;
   const tick = (time: number, deltaMs: number) => {
+    // Held before the frame is drawn, so a swipe lands on its stop without overshooting and bouncing back.
+    hold();
     lenis.raf(time * 1000);
     const t = lenis.scroll / unit;
     if (calm) {
@@ -394,6 +461,7 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
       camEl.style.transform = `translateZ(${fovPx}px) ${cameraCSS(camera.matrixWorldInverse)} translate(${W / 2}px,${H / 2}px)`;
     }
     updatePlates(stage);
+    updateSection(stage);
     updateHud(stage, t);
   };
 
@@ -409,9 +477,11 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   });
 
   let liftoff: gsap.core.Tween | null = null;
+  let wrote = false; // a visitor's star title holds the closing words, whatever the language
   const goTo = (stop: number, duration?: number) => {
     liftoff?.kill(); // a newer jump cancels a launch still waiting on its flash
     glide = null;
+    reach = null; // a jump crosses as many stops as it needs
     if (calm) {
       const target = plates.find((p) => p.stage === stop && p.kind === "plate");
       if (target) lenis.scrollTo(target.el, { offset: -80, duration: 1.2 });
@@ -454,8 +524,22 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
       if (plate) requestAnimationFrame(() => place(plate));
     },
     write(text) {
+      wrote = true;
       scene?.write(text);
       gsap.fromTo(state, { burst: 1.2 }, { burst: 0, duration: 2.4, ease: "power3.out" });
+    },
+    retext() {
+      // React has replaced the old plates (their split letters with them): nothing to revert, only to forget.
+      for (const p of plates) {
+        p.tl?.kill();
+        io.unobserve(p.el);
+      }
+      plates = collect();
+      cards = plates.filter((p) => p.kind === "card");
+      plates.forEach((p) => io.observe(p.el));
+      layout(true);
+      updatePlates(calm ? calmTarget : stage);
+      if (!wrote) scene?.write(html.lang === "en" ? "Your turn" : "À vous");
     },
     stage: () => (calm ? calmTarget : stage),
     destroy() {

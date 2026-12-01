@@ -414,7 +414,38 @@ p {
 }
 .hud__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
+}
+.pill--sound {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+.pill--lang {
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+/* On or off shows in the icon and its colour; a solid fill on two more buttons would shout. */
+.hud .pill--sound[aria-pressed] {
+  background: rgba(6, 10, 36, 0.45);
+  border-color: rgba(233, 238, 247, 0.32);
+  color: var(--dust);
+}
+.hud .pill--sound[aria-pressed="true"] {
+  border-color: var(--moon);
+  color: var(--moon);
+}
+.pill--sound svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .meter {
@@ -564,7 +595,10 @@ p {
   body {
     font-size: 1.0625rem;
   }
-  .hud__actions .pill {
+  .hud__actions {
+    max-width: 9.5rem; /* the language and sound buttons take a second row together */
+  }
+  .hud__actions .pill:not(.pill--sound) {
     padding: 0.45rem 0.8rem;
     font-size: 0.98rem;
   }
@@ -578,7 +612,12 @@ p {
     display: inline;
   }
   .credits {
-    display: none;
+    margin-top: 1rem;
+    font-size: 0.78rem;
+  }
+  .plate--room h2 {
+    font-size: 2.2rem;
+    margin-bottom: 0.8rem;
   }
   .wall {
     font-size: 1rem;
@@ -649,6 +688,12 @@ p {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+/* A phone has the swipe and the plan; the step buttons would sit on top of the room texts. */
+@media (max-width: 760px) {
+  .stepper {
+    display: none;
+  }
 }
 .stepper__btn {
   display: grid;

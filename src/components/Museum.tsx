@@ -1,15 +1,127 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { createMusic, type Music } from "@/audio/music";
+import { createNarrator, textOf, type Narrator } from "@/audio/narrator";
+import { script } from "@/audio/script";
 import type { Engine } from "@/engine/start";
-import { CARDS, INVENTIONS, ROOMS, SOURCES, STOPS } from "@/content/visit";
+import { visit, type Lang } from "@/content/visit";
 import Repair, { FRAGILE } from "./Repair";
 import Sky from "./Sky";
 
-const FICTION = "Souvenir du futur, reconstitué de mémoire";
+const TEXT = {
+  fr: {
+    skip: "Ouvrir le plan de la visite",
+    brand: "Musée 2046",
+    plan: ["Plan", "\u00a0de la visite"],
+    planLabel: "Plan de la visite",
+    calm: ["Mode calme", "Calme"],
+    music: "Musique",
+    voice: "Lecture à voix haute",
+    title: "Musée 2046, les réussites de l'Humanité",
+    other: { lang: "en", href: "/en", short: "EN", label: "English version" },
+    hero: "Musée des réussites de l'Humanité",
+    launch: "Lancer le voyage",
+    welcome: [
+      "Bienvenue en 2046",
+      "Vous voici projeté vingt ans dans le futur, au Musée des réussites de l'Humanité. Six salles, quarante ans d'inventions, de découvertes et d'aventures humaines.",
+      "Vos souvenirs du futur s'effacent déjà. Dans chaque salle, refaites la découverte pour sauver le souvenir.",
+    ],
+    timeline: ["Vingt ans de réussites", "De 2006 à 2026, ce que l'Humanité a vraiment accompli. Continuez à défiler, les années passent."],
+    passage: [
+      "Passage vers 2046",
+      "Tout ce qui précède s'est vraiment produit. Au-delà de ce tunnel commencent vos souvenirs du futur : des fictions reconstituées de mémoire, déjà floues.",
+    ],
+    fiction: "Souvenir du futur, reconstitué de mémoire",
+    room5: ["Salle 5", "Inventeurs du dimanche", "Trois inventions dont vous vous souvenez à peine"],
+    room6: [
+      "Salle 6",
+      "La Terre en 2046",
+      "Une planète qui a tenu bon",
+      "Malgré des années terribles, l'Humanité a appris à vivre plus intelligemment : électricité de fusion sur le réseau, océans en partie restaurés, et cet anneau en orbite qui récupère nos débris spatiaux. Ce souvenir s'efface déjà.",
+    ],
+    end: [
+      "La suite s'écrit cette nuit",
+      "Vous voilà de retour en 2026, avec quelques souvenirs du futur. Chacune de ces réussites a commencé par une idée un peu folle, une équipe et beaucoup de nuits blanches. À vous de jouer.",
+    ],
+    restart: "Recommencer la visite",
+    sources: "Voir les sources",
+    credits:
+      "Projet libre sous licence MIT, conçu pour la Nuit de l'Info 2026. Polices Big Shoulders et Newsreader sous licence SIL OFL. Tout le décor 3D est généré par le code. Voix du narrateur : ElevenLabs.",
+    saved: "Souvenirs sauvés",
+    cue: "Faites défiler pour voyager",
+    steps: ["Étapes de la visite", "Étape précédente", "Étape suivante"],
+    closePlan: "Fermer le plan",
+    sourcesTitle: "Sources des cartels",
+    closeSources: "Fermer les sources",
+    boot: "Ouverture de la brèche",
+  },
+  en: {
+    skip: "Open the tour map",
+    brand: "Museum 2046",
+    plan: ["Map", "\u00a0of the tour"],
+    planLabel: "Tour map",
+    calm: ["Calm mode", "Calm"],
+    music: "Music",
+    voice: "Read aloud",
+    title: "Museum 2046, Humanity's achievements",
+    other: { lang: "fr", href: "/", short: "FR", label: "Version française" },
+    hero: "Museum of Humanity's Achievements",
+    launch: "Start the journey",
+    welcome: [
+      "Welcome to 2046",
+      "You have been sent twenty years into the future, to the Museum of Humanity's Achievements. Six rooms, forty years of inventions, discoveries and human adventures.",
+      "Your memories of the future are already fading. In each room, make the discovery again to save the memory.",
+    ],
+    timeline: ["Twenty years of achievements", "From 2006 to 2026, what Humanity really accomplished. Keep scrolling, the years go by."],
+    passage: ["Passage to 2046", "Everything so far really happened. Beyond this tunnel begin your memories of the future: fictions rebuilt from memory, already blurry."],
+    fiction: "Memory of the future, rebuilt from memory",
+    room5: ["Room 5", "Sunday inventors", "Three inventions you barely remember"],
+    room6: [
+      "Room 6",
+      "The Earth in 2046",
+      "A planet that held on",
+      "Despite terrible years, Humanity learned to live more wisely: fusion power on the grid, oceans partly restored, and that ring in orbit that collects our space debris. This memory is already fading.",
+    ],
+    end: [
+      "The rest is written tonight",
+      "Here you are, back in 2026, with a few memories of the future. Each of these achievements began with a slightly crazy idea, a team and many sleepless nights. Your turn.",
+    ],
+    restart: "Start the visit again",
+    sources: "See the sources",
+    credits:
+      "Open-source project under the MIT licence, made for the Nuit de l'Info 2026. Big Shoulders and Newsreader fonts under the SIL OFL licence. All the 3D scenery is generated by code. Narrator voice: ElevenLabs.",
+    saved: "Memories saved",
+    cue: "Scroll to travel",
+    steps: ["Tour steps", "Previous step", "Next step"],
+    closePlan: "Close the map",
+    sourcesTitle: "Sources for the labels",
+    closeSources: "Close the sources",
+    boot: "Opening the rift",
+  },
+};
 
-export default function Museum() {
+export default function Museum({ lang, onLang }: { lang: Lang; onLang: (lang: Lang) => void }) {
+  const t = TEXT[lang];
+  const { CARDS, INVENTIONS, ROOMS, SOURCES, STOPS } = visit(lang);
+
+  // The plates were drawn again in the new language: the engine takes them over before the screen is painted.
+  const shownLang = useRef(lang);
+  useLayoutEffect(() => {
+    if (shownLang.current === lang) return;
+    shownLang.current = lang;
+    engineRef.current?.retext();
+  }, [lang]);
+  // Same visit, same spot in it, same sound: only the words change. The address follows, for sharing and reloading.
+  const switchLang = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const next = t.other.lang as Lang;
+    document.documentElement.lang = next; // read by the narrator for its recordings
+    document.title = TEXT[next].title;
+    history.replaceState(history.state, "", t.other.href);
+    onLang(next);
+  };
   const rootRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
   const planRef = useRef<HTMLDialogElement>(null);
@@ -17,6 +129,47 @@ export default function Museum() {
   const [here, setHere] = useState(0);
   const [calm, setCalm] = useState(false);
   const [mended, setMended] = useState<number[]>([]);
+  const [sound, setSound] = useState({ music: true, voice: true });
+  const musicRef = useRef<Music | null>(null);
+  const narratorRef = useRef<Narrator | null>(null);
+
+  useEffect(() => {
+    // The music drops while the narrator speaks or Lune's panel is open.
+    let speaking = false;
+    let lune = false;
+    const narrator = createNarrator((on) => {
+      speaking = on;
+      musicRef.current?.duck(speaking || lune);
+    });
+    narratorRef.current = narrator;
+    const music = createMusic();
+    musicRef.current = music;
+    // Sound is on from the start and plays at once where the browser allows it.
+    music.setOn(true);
+    narrator.setOn(true);
+    // Otherwise browsers hold it back until a click, a tap or a key press: it starts on the first one.
+    const gestures = ["pointerup", "touchend", "keydown"] as const;
+    const unlock = () => {
+      if (navigator.userActivation?.hasBeenActive === false) return; // Escape and the like don't count
+      gestures.forEach((g) => window.removeEventListener(g, unlock, true));
+      music.wake();
+      narrator.unlock(2600); // after the music's opening impact
+    };
+    gestures.forEach((g) => window.addEventListener(g, unlock, true));
+    const onLune = (e: Event) => {
+      lune = (e as CustomEvent<boolean>).detail;
+      narrator.hush(lune);
+      musicRef.current?.duck(speaking || lune);
+    };
+    window.addEventListener("lune-open", onLune);
+    return () => {
+      window.removeEventListener("lune-open", onLune);
+      gestures.forEach((g) => window.removeEventListener(g, unlock, true));
+      narrator.destroy();
+      music.destroy();
+      musicRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -28,7 +181,15 @@ export default function Museum() {
     const pref = stored ? stored === "1" : window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const family = getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "sans-serif";
     import("@/engine/start")
-      .then(({ start }) => start(rootRef.current!, family, pref, () => alive))
+      .then(({ start }) =>
+        start(
+          rootRef.current!,
+          family,
+          pref,
+          () => alive,
+          (plate) => narratorRef.current?.show(plate),
+        ),
+      )
       .then((e) => {
         if (!alive) return e.destroy();
         engine = e;
@@ -41,6 +202,13 @@ export default function Museum() {
       engineRef.current = null;
     };
   }, []);
+
+  const toggleSound = (key: "music" | "voice") => {
+    const next = !sound[key];
+    setSound({ ...sound, [key]: next });
+    if (key === "music") musicRef.current?.setOn(next);
+    else narratorRef.current?.setOn(next);
+  };
 
   const goTo = (stop: number) => engineRef.current?.goTo(stop);
   const stops = STOPS.map((s) => s.stop);
@@ -80,9 +248,15 @@ export default function Museum() {
     document.startViewTransition(swap).ready.catch(() => {}); // an aborted animation still applies the switch
   };
 
-  const mend = (stage: number, progress: number) => {
+  const mend = (stage: number, progress: number, say?: string) => {
     engineRef.current?.mend(stage, progress);
     if (progress >= 1) setMended((m) => (m.includes(stage) ? m : [...m, stage]));
+    if (!say) return;
+    // Once mended, the restored cartel is read after the answer.
+    narratorRef.current?.say(() => {
+      const cartel = rootRef.current?.querySelector(`[aria-labelledby="salle-${stage}"] .cartel`);
+      return [script([say], lang), ...(progress >= 1 && cartel ? textOf(cartel) : [])];
+    });
   };
 
   const cardStage = (i: number) => 7.28 + (i * 0.68) / (CARDS.length - 1);
@@ -90,7 +264,7 @@ export default function Museum() {
   return (
     <div ref={rootRef} className="museum">
       <a className="skip" href="#plan-titre" onClick={(e) => (e.preventDefault(), openPlan())}>
-        Ouvrir le plan de la visite
+        {t.skip}
       </a>
       <canvas className="scene" aria-hidden="true" />
 
@@ -104,187 +278,211 @@ export default function Museum() {
           }}
         >
           <span className="brand__mark" aria-hidden="true" />
-          Musée 2046
+          {t.brand}
         </a>
         <div className="hud__actions">
-          <button type="button" className="pill" aria-haspopup="dialog" aria-label="Plan de la visite" onClick={openPlan}>
-            Plan<span className="wide">&nbsp;de la visite</span>
+          <button type="button" className="pill" aria-haspopup="dialog" aria-label={t.planLabel} onClick={openPlan}>
+            {t.plan[0]}
+            <span className="wide">{t.plan[1]}</span>
           </button>
-          <button type="button" className="pill" aria-pressed={calm} aria-label="Mode calme" onClick={toggleCalm}>
-            <span className="wide">Mode calme</span>
-            <span className="narrow">Calme</span>
+          <button type="button" className="pill" aria-pressed={calm} aria-label={t.calm[0]} onClick={toggleCalm}>
+            <span className="wide">{t.calm[0]}</span>
+            <span className="narrow">{t.calm[1]}</span>
+          </button>
+          <a
+            className="pill pill--sound pill--lang"
+            href={t.other.href}
+            onClick={switchLang}
+            hrefLang={t.other.lang}
+            lang={t.other.lang}
+            aria-label={t.other.label}
+            title={t.other.label}
+          >
+            {t.other.short}
+          </a>
+          <button type="button" className="pill pill--sound" aria-pressed={sound.music} aria-label={t.music} title={t.music} onClick={() => toggleSound("music")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />
+              {!sound.music && <path d="M3 3l18 18" />}
+            </svg>
+          </button>
+          <button type="button" className="pill pill--sound" aria-pressed={sound.voice} aria-label={t.voice} title={t.voice} onClick={() => toggleSound("voice")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12" />
+              {!sound.voice && <path d="M3 3l18 18" />}
+            </svg>
           </button>
         </div>
       </header>
 
       <main className="world" id="visite">
         <div className="cam">
-          <section className="plate plate--hero" data-stage="0" data-d="30" aria-labelledby="titre">
-            <h1 id="titre" className="hero__title" data-split>
-              Musée des réussites de l&apos;Humanité
-            </h1>
-            <p className="hero__dates" data-rise>
-              2006 – 2046
-            </p>
-            <div className="launch" data-rise>
-              <button type="button" className="pill pill--moon" onClick={() => engineRef.current?.launch()}>
-                Lancer le voyage
-              </button>
-            </div>
-          </section>
-
-          <div className="plate plate--giga" data-kind="giga" data-stage="0.22" data-pass="0.62" data-in="0.04" data-out="0.6" aria-hidden="true">
-            2<span className="zero">0</span>46
-          </div>
-
-          <section className="plate plate--room" data-stage="2" data-ax="-0.4" data-ry="8" data-aym="-0.12" aria-labelledby="bienvenue">
-            <h2 id="bienvenue" data-split>
-              Bienvenue en 2046
-            </h2>
-            <p className="wall" data-rise>
-              Vous voici projeté vingt ans dans le futur, au Musée des réussites de l&apos;Humanité. Six salles, quarante ans
-              d&apos;inventions, de découvertes et d&apos;aventures humaines.
-            </p>
-            <p className="wall wall--moon" data-rise>
-              Vos souvenirs du futur s&apos;effacent déjà. Dans chaque salle, refaites la découverte pour sauver le souvenir.
-            </p>
-          </section>
-
-          {ROOMS.map((r) => (
-            <section
-              key={r.stage}
-              className="plate plate--room"
-              data-stage={r.stage}
-              data-ax={r.ax}
-              data-ay={r.ay}
-              data-ry={r.ry}
-              data-aym="-0.12"
-              data-fragile={FRAGILE.includes(r.stage) ? "" : undefined}
-              data-mended={mended.includes(r.stage) ? "1" : "0"}
-              aria-labelledby={`salle-${r.stage}`}
-            >
-              <p className="room" data-rise>
-                <span className="room__n">{r.room}</span> <span className="room__name">{r.name}</span>
+          {/* A new language remounts every plate: the engine has split their letters, which React cannot update. */}
+          <Fragment key={lang}>
+            <section className="plate plate--hero" data-stage="0" data-d="30" aria-labelledby="titre">
+              <h1 id="titre" className="hero__title" data-split>
+                {t.hero}
+              </h1>
+              <p className="hero__dates" data-rise>
+                2006 – 2046
               </p>
-              <h2 id={`salle-${r.stage}`} data-split>
-                {r.title}
+              <div className="launch" data-rise>
+                <button type="button" className="pill pill--moon" onClick={() => engineRef.current?.launch()}>
+                  {t.launch}
+                </button>
+              </div>
+            </section>
+
+            <div className="plate plate--giga" data-kind="giga" data-stage="0.22" data-pass="0.62" data-in="0.04" data-out="0.6" aria-hidden="true">
+              2<span className="zero">0</span>46
+            </div>
+
+            <section className="plate plate--room" data-stage="2" data-ax="-0.4" data-ry="8" data-aym="-0.12" aria-labelledby="bienvenue">
+              <h2 id="bienvenue" data-split>
+                {t.welcome[0]}
               </h2>
               <p className="wall" data-rise>
-                {r.text}
+                {t.welcome[1]}
               </p>
-              <Repair stage={r.stage} done={mended.includes(r.stage)} onMend={(p) => mend(r.stage, p)} />
-              <dl className="cartel" data-rise>
-                {r.facts.map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
+              <p className="wall wall--moon" data-rise>
+                {t.welcome[2]}
+              </p>
             </section>
-          ))}
 
-          <section className="plate plate--room" data-stage="7" data-out="7.2" data-ax="0.36" data-ry="-8" data-aym="-0.12" aria-labelledby="frise">
-            <h2 id="frise" data-split>
-              Vingt ans de réussites
-            </h2>
-            <p className="wall" data-rise>
-              De 2006 à 2026, ce que l&apos;Humanité a vraiment accompli. Continuez à défiler, les années passent.
-            </p>
-          </section>
-
-          {CARDS.map((c, i) => {
-            const s = cardStage(i);
-            return (
-              <article
-                key={c.title}
-                className="plate plate--card"
-                data-kind="card"
-                data-stage={s.toFixed(4)}
-                data-in={(s - 0.09).toFixed(4)}
-                data-out={(s + 0.09).toFixed(4)}
-                data-year={c.year}
-                data-ay={i % 2 ? 0.3 : -0.3}
-                data-aym={i % 2 ? 0.34 : -0.3}
-                data-d={i % 3 === 0 ? 30 : 36}
-                data-ry={i % 2 ? -16 : 16}
+            {ROOMS.map((r) => (
+              <section
+                key={r.stage}
+                className="plate plate--room"
+                data-stage={r.stage}
+                data-ax={r.ax}
+                data-ay={r.ay}
+                data-ry={r.ry}
+                data-aym="-0.12"
+                data-fragile={FRAGILE.includes(r.stage) ? "" : undefined}
+                data-mended={mended.includes(r.stage) ? "1" : "0"}
+                aria-labelledby={`salle-${r.stage}`}
               >
-                <p className="card__year" data-split>
-                  {c.year}
+                <p className="room" data-rise>
+                  <span className="room__n">{r.room}</span> <span className="room__name">{r.name}</span>
                 </p>
-                <h3 data-split>{c.title}</h3>
-                <p data-lines>{c.text}</p>
-              </article>
-            );
-          })}
+                <h2 id={`salle-${r.stage}`} data-split>
+                  {r.title}
+                </h2>
+                <p className="wall" data-rise>
+                  {r.text}
+                </p>
+                <Repair lang={lang} stage={r.stage} done={mended.includes(r.stage)} onMend={(p, say) => mend(r.stage, p, say)} />
+                <dl className="cartel" data-rise>
+                  {r.facts.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
 
-          <section className="plate plate--room" data-stage="9" data-ax="0.38" data-ry="-10" data-aym="-0.12" aria-labelledby="passage">
-            <h2 id="passage" data-split>
-              Passage vers 2046
-            </h2>
-            <p className="wall" data-rise>
-              Tout ce qui précède s&apos;est vraiment produit. Au-delà de ce tunnel commencent vos souvenirs du futur : des fictions reconstituées de mémoire, déjà floues.
-            </p>
-          </section>
+            <section className="plate plate--room" data-stage="7" data-out="7.2" data-ax="0.36" data-ry="-8" data-aym="-0.12" aria-labelledby="frise">
+              <h2 id="frise" data-split>
+                {t.timeline[0]}
+              </h2>
+              <p className="wall" data-rise>
+                {t.timeline[1]}
+              </p>
+            </section>
 
-          <section className="plate plate--room" data-stage="10" data-ax="-0.4" data-ry="10" data-aym="-0.12" aria-labelledby="salle-10">
-            <p className="room" data-rise>
-              <span className="room__n">Salle 5</span> <span className="room__name">Inventeurs du dimanche</span>
-            </p>
-            <h2 id="salle-10" data-split>
-              Trois inventions dont vous vous souvenez à peine
-            </h2>
-            <p className="tag" data-rise>
-              {FICTION}
-            </p>
-            <ul className="inventions">
-              {INVENTIONS.map((x) => (
-                <li key={x.year} data-rise>
-                  <span className="inventions__year">{x.year}</span>
-                  <strong>{x.title}</strong>
-                  <span data-scramble>{x.text}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
+            {CARDS.map((c, i) => {
+              const s = cardStage(i);
+              return (
+                <article
+                  key={c.title}
+                  className="plate plate--card"
+                  data-kind="card"
+                  data-stage={s.toFixed(4)}
+                  data-in={(s - 0.09).toFixed(4)}
+                  data-out={(s + 0.09).toFixed(4)}
+                  data-year={c.year}
+                  data-ay={i % 2 ? 0.3 : -0.3}
+                  data-aym={i % 2 ? 0.34 : -0.3}
+                  data-d={i % 3 === 0 ? 30 : 36}
+                  data-ry={i % 2 ? -16 : 16}
+                >
+                  <p className="card__year" data-split>
+                    {c.year}
+                  </p>
+                  <h3 data-split>{c.title}</h3>
+                  <p data-lines>{c.text}</p>
+                </article>
+              );
+            })}
 
-          <section className="plate plate--room" data-stage="11" data-ax="0.4" data-ry="-10" data-aym="-0.12" aria-labelledby="salle-11">
-            <p className="room" data-rise>
-              <span className="room__n">Salle 6</span> <span className="room__name">La Terre en 2046</span>
-            </p>
-            <h2 id="salle-11" data-split>
-              Une planète qui a tenu bon
-            </h2>
-            <p className="tag" data-rise>
-              {FICTION}
-            </p>
-            <p className="wall" data-rise data-scramble>
-              Malgré des années terribles, l&apos;Humanité a appris à vivre plus intelligemment : électricité de fusion sur le réseau, océans en partie restaurés, et cet anneau en orbite qui
-              récupère nos débris spatiaux. Ce souvenir s&apos;efface déjà.
-            </p>
-          </section>
+            <section className="plate plate--room" data-stage="9" data-ax="0.38" data-ry="-10" data-aym="-0.12" aria-labelledby="passage">
+              <h2 id="passage" data-split>
+                {t.passage[0]}
+              </h2>
+              <p className="wall" data-rise>
+                {t.passage[1]}
+              </p>
+            </section>
 
-          <section className="plate plate--end" data-stage="12" data-ay="-0.42" data-aym="-0.3" data-out="99" aria-labelledby="fin">
-            <h2 id="fin" data-split>
-              La suite s&apos;écrit cette nuit
-            </h2>
-            <p className="wall" data-rise>
-              Vous voilà de retour en 2026, avec quelques souvenirs du futur. Chacune de ces réussites a commencé par une idée un peu folle, une équipe et beaucoup de nuits blanches. À vous de
-              jouer.
-            </p>
-            <Sky onLit={(title) => engineRef.current?.write(title)} />
-            <div className="end__actions" data-rise>
-              <button type="button" className="pill pill--moon" onClick={() => goTo(0)}>
-                Recommencer la visite
-              </button>
-              <button type="button" className="pill" aria-haspopup="dialog" onClick={() => sourcesRef.current?.showModal()}>
-                Voir les sources
-              </button>
-            </div>
-            <p className="credits" data-rise>
-              Projet libre sous licence MIT, conçu pour la Nuit de l&apos;Info 2026. Polices Big Shoulders et Newsreader sous licence SIL OFL. Tout le décor 3D est généré par le code.
-            </p>
-          </section>
+            <section className="plate plate--room" data-stage="10" data-ax="-0.4" data-ry="10" data-aym="-0.12" aria-labelledby="salle-10">
+              <p className="room" data-rise>
+                <span className="room__n">{t.room5[0]}</span> <span className="room__name">{t.room5[1]}</span>
+              </p>
+              <h2 id="salle-10" data-split>
+                {t.room5[2]}
+              </h2>
+              <p className="tag" data-rise>
+                {t.fiction}
+              </p>
+              <ul className="inventions">
+                {INVENTIONS.map((x) => (
+                  <li key={x.year} data-rise>
+                    <span className="inventions__year">{x.year}</span>
+                    <strong>{x.title}</strong>
+                    <span data-scramble>{x.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="plate plate--room" data-stage="11" data-ax="0.4" data-ry="-10" data-aym="-0.12" aria-labelledby="salle-11">
+              <p className="room" data-rise>
+                <span className="room__n">{t.room6[0]}</span> <span className="room__name">{t.room6[1]}</span>
+              </p>
+              <h2 id="salle-11" data-split>
+                {t.room6[2]}
+              </h2>
+              <p className="tag" data-rise>
+                {t.fiction}
+              </p>
+              <p className="wall" data-rise data-scramble>
+                {t.room6[3]}
+              </p>
+            </section>
+
+            <section className="plate plate--end" data-stage="12" data-ay="-0.42" data-aym="-0.3" data-out="99" aria-labelledby="fin">
+              <h2 id="fin" data-split>
+                {t.end[0]}
+              </h2>
+              <p className="wall" data-rise>
+                {t.end[1]}
+              </p>
+              <Sky lang={lang} onLit={(title) => engineRef.current?.write(title)} />
+              <div className="end__actions" data-rise>
+                <button type="button" className="pill pill--moon" onClick={() => goTo(0)}>
+                  {t.restart}
+                </button>
+                <button type="button" className="pill" aria-haspopup="dialog" onClick={() => sourcesRef.current?.showModal()}>
+                  {t.sources}
+                </button>
+              </div>
+              <p className="credits" data-rise>
+                {t.credits}
+              </p>
+            </section>
+          </Fragment>
         </div>
       </main>
 
@@ -295,20 +493,20 @@ export default function Museum() {
           2026
         </span>
         <span className="meter__mem">
-          Souvenirs sauvés {mended.length}/{FRAGILE.length}
+          {t.saved} {mended.length}/{FRAGILE.length}
         </span>
       </div>
       <p className="cue" aria-hidden="true">
-        Faites défiler pour voyager
+        {t.cue}
       </p>
 
-      <nav className="stepper" aria-label="Étapes de la visite">
-        <button type="button" className="stepper__btn" aria-label="Étape précédente" onClick={() => step(-1)}>
+      <nav className="stepper" aria-label={t.steps[0]}>
+        <button type="button" className="stepper__btn" aria-label={t.steps[1]} onClick={() => step(-1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 15l6-6 6 6" />
           </svg>
         </button>
-        <button type="button" className="stepper__btn" aria-label="Étape suivante" onClick={() => step(1)}>
+        <button type="button" className="stepper__btn" aria-label={t.steps[2]} onClick={() => step(1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
@@ -317,8 +515,8 @@ export default function Museum() {
 
       <dialog ref={planRef} className="sheet" data-lenis-prevent aria-labelledby="plan-titre" onClick={lightDismiss}>
         <div className="sheet__head">
-          <h2 id="plan-titre">Plan de la visite</h2>
-          <button type="button" className="sheet__close" aria-label="Fermer le plan" onClick={() => planRef.current?.close()}>
+          <h2 id="plan-titre">{t.planLabel}</h2>
+          <button type="button" className="sheet__close" aria-label={t.closePlan} onClick={() => planRef.current?.close()}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -337,8 +535,8 @@ export default function Museum() {
 
       <dialog ref={sourcesRef} className="sheet" data-lenis-prevent aria-labelledby="sources-titre" onClick={lightDismiss}>
         <div className="sheet__head">
-          <h2 id="sources-titre">Sources des cartels</h2>
-          <button type="button" className="sheet__close" aria-label="Fermer les sources" onClick={() => sourcesRef.current?.close()}>
+          <h2 id="sources-titre">{t.sourcesTitle}</h2>
+          <button type="button" className="sheet__close" aria-label={t.closeSources} onClick={() => sourcesRef.current?.close()}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -356,7 +554,7 @@ export default function Museum() {
       </dialog>
 
       <div className="boot" aria-hidden="true">
-        <span className="boot__text">Ouverture de la brèche</span>
+        <span className="boot__text">{t.boot}</span>
         <span className="boot__bar" />
       </div>
     </div>

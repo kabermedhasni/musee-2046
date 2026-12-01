@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check": "node scripts/check-path.ts && node scripts/check-speech.ts && node scripts/check-transcribe.ts && node scripts/check-limit.ts"
+    "voice": "node --env-file=.env scripts/record-voice.ts",
+    "check": "node scripts/check-path.ts && node scripts/check-speech.ts && node scripts/check-transcribe.ts && node scripts/check-limit.ts && node scripts/check-narration.ts && node scripts/check-swipe.ts"
   },
   "dependencies": {
     "gsap": "^3.15.1",

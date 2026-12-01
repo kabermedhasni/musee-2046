@@ -3,7 +3,68 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { Star } from "@/app/api/stars/route";
+import type { Lang } from "@/content/visit";
 import "./sky.css";
+
+const TEXT = {
+  fr: {
+    ask: "Et vous, quelle réussite espérez-vous d'ici 2046 ?",
+    placeholder: "Plus personne ne meurt du paludisme…",
+    light: "Allumer mon étoile",
+    writing: "Lune rédige le cartel de votre réussite…",
+    lit: (title: string) => `Votre étoile « ${title} » est allumée. Retrouvez-la dans le ciel des visiteurs.`,
+    // The server's own message is French: shown as is.
+    failed: (status: number, message: string) => message || "Le ciel est voilé, réessayez.",
+    see: "Voir le ciel des visiteurs",
+    title: "Le ciel des visiteurs",
+    sub: "Chaque étoile est une réussite espérée par un visiteur. Elle pâlit si personne ne s'en souvient.",
+    close: "Fermer le ciel",
+    empty: "Le ciel est encore vide. Allumez la première étoile.",
+    stars: (n: number) => `${n} étoiles`,
+    mine: "Votre étoile",
+    theirs: "Souvenir d'un visiteur",
+    hoped: (hope: string) => `Espéré en 2026 : « ${hope} »`,
+    remember: "Je m'en souviens",
+    remembered: "Vous vous en souvenez",
+    count: (n: number) => `${n} visiteur${n > 1 ? "s s'en souviennent" : " s'en souvient"}`,
+  },
+  en: {
+    ask: "And you, what achievement do you hope for by 2046?",
+    placeholder: "Nobody dies of malaria any more…",
+    light: "Light my star",
+    writing: "Lune is writing the label for your achievement…",
+    lit: (title: string) => `Your star "${title}" is lit. Find it in the visitors' sky.`,
+    failed: (status: number) =>
+      status === 422
+        ? "Lune can't exhibit this memory. Try another achievement."
+        : status === 400
+          ? "Between 3 and 140 characters."
+          : status === 429
+            ? "Too many requests at once. Try again in a moment."
+            : "The sky is clouded over, try again.",
+    see: "See the visitors' sky",
+    title: "The visitors' sky",
+    sub: "Each star is an achievement a visitor hopes for. It fades if nobody remembers it.",
+    close: "Close the sky",
+    empty: "The sky is still empty. Light the first star.",
+    stars: (n: number) => `${n} stars`,
+    mine: "Your star",
+    theirs: "A visitor's memory",
+    hoped: (hope: string) => `Hoped for in 2026: "${hope}"`,
+    remember: "I remember this",
+    remembered: "You remember this",
+    count: (n: number) => `${n} visitor${n > 1 ? "s remember" : " remembers"} it`,
+  },
+};
+
+class Refused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 
 const MINE = "musee-mes-etoiles";
 const KEPT = "musee-souvenirs";
@@ -32,7 +93,8 @@ function spot(id: string) {
   return { left: `${6 + u * 88}%`, top: `${8 + v * 70}%` };
 }
 
-export default function Sky({ onLit }: { onLit: (title: string) => void }) {
+export default function Sky({ lang, onLit }: { lang: Lang; onLit: (title: string) => void }) {
+  const t = TEXT[lang];
   const [stars, setStars] = useState<Star[]>([]);
   const [now, setNow] = useState(0);
   const [hope, setHope] = useState("");
@@ -78,10 +140,10 @@ export default function Sky({ onLit }: { onLit: (title: string) => void }) {
     const text = hope.trim();
     if (text.length < 3 || busy) return;
     setBusy(true);
-    setSay("Lune rédige le cartel de votre réussite…");
+    setSay(t.writing);
     try {
       const res = await fetch("/api/stars", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hope: text }) });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) throw new Refused(await res.text(), res.status);
       const star: Star = await res.json();
       setStars((s) => [star, ...s.filter((x) => x.id !== star.id)]);
       setNow(Date.now());
@@ -91,9 +153,9 @@ export default function Sky({ onLit }: { onLit: (title: string) => void }) {
       setPick(star);
       setHope("");
       onLit(star.title);
-      setSay(`Votre étoile « ${star.title} » est allumée. Retrouvez-la dans le ciel des visiteurs.`);
+      setSay(t.lit(star.title));
     } catch (err) {
-      setSay((err as Error).message || "Le ciel est voilé, réessayez.");
+      setSay(t.failed(err instanceof Refused ? err.status : 0, err instanceof Refused ? err.message : ""));
     } finally {
       setBusy(false);
     }
@@ -124,7 +186,7 @@ export default function Sky({ onLit }: { onLit: (title: string) => void }) {
     <>
       <form className="wish" data-rise onSubmit={light}>
         <label className="wish__ask" htmlFor="wish">
-          Et vous, quelle réussite espérez-vous d&apos;ici 2046 ?
+          {t.ask}
         </label>
         <div className="wish__field">
           <input
@@ -132,18 +194,19 @@ export default function Sky({ onLit }: { onLit: (title: string) => void }) {
             value={hope}
             maxLength={140}
             autoComplete="off"
-            placeholder="Plus personne ne meurt du paludisme…"
+            placeholder={t.placeholder}
             onChange={(e) => setHope(e.target.value)}
           />
           <button type="submit" className="pill pill--moon" disabled={busy || hope.trim().length < 3}>
-            Allumer mon étoile
+            {t.light}
           </button>
         </div>
         <p className="wish__say" aria-live="polite">
           {say}
         </p>
         <button type="button" className="pill" aria-haspopup="dialog" onClick={show}>
-          Voir le ciel des visiteurs{count ? ` (${count})` : ""}
+          {t.see}
+          {count ? ` (${count})` : ""}
         </button>
       </form>
 
@@ -159,10 +222,10 @@ export default function Sky({ onLit }: { onLit: (title: string) => void }) {
           >
             <div className="sheet__head sky__head">
               <div>
-                <h2 id="ciel-titre">Le ciel des visiteurs</h2>
-                <p className="sky__sub">Chaque étoile est une réussite espérée par un visiteur. Elle pâlit si personne ne s&apos;en souvient.</p>
+                <h2 id="ciel-titre">{t.title}</h2>
+                <p className="sky__sub">{t.sub}</p>
               </div>
-              <button type="button" className="sheet__close" aria-label="Fermer le ciel" onClick={() => skyRef.current?.close()}>
+              <button type="button" className="sheet__close" aria-label={t.close} onClick={() => skyRef.current?.close()}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
@@ -170,9 +233,9 @@ export default function Sky({ onLit }: { onLit: (title: string) => void }) {
             </div>
 
             {count === 0 ? (
-              <p className="sky__empty">Le ciel est encore vide. Allumez la première étoile.</p>
+              <p className="sky__empty">{t.empty}</p>
             ) : (
-              <ul className="sky__field" aria-label={`${count} étoiles`}>
+              <ul className="sky__field" aria-label={t.stars(count)}>
                 {stars.map((s, i) => (
                   <li key={s.id} style={{ ...spot(s.id), "--i": i, "--b": glow(s).toFixed(2), "--s": Math.min(9, Math.log2(2 + s.remembered) * 3) } as React.CSSProperties}>
                     <button
@@ -191,16 +254,16 @@ export default function Sky({ onLit }: { onLit: (title: string) => void }) {
 
             {pick && (
               <article className="sky__card" aria-live="polite">
-                <p className="sky__eyebrow">{mine.includes(pick.id) ? "Votre étoile" : "Souvenir d'un visiteur"}</p>
+                <p className="sky__eyebrow">{mine.includes(pick.id) ? t.mine : t.theirs}</p>
                 <h3>{pick.title}</h3>
                 <p>{pick.label}</p>
-                <p className="sky__hope">Espéré en 2026 : « {pick.hope} »</p>
+                <p className="sky__hope">{t.hoped(pick.hope)}</p>
                 <div className="sky__actions">
                   <button type="button" className="pill pill--moon" disabled={kept.includes(pick.id)} onClick={() => remember(pick)}>
-                    {kept.includes(pick.id) ? "Vous vous en souvenez" : "Je m'en souviens"}
+                    {kept.includes(pick.id) ? t.remembered : t.remember}
                   </button>
                   <span className="sky__count">
-                    {pick.remembered} visiteur{pick.remembered > 1 ? "s s'en souviennent" : " s'en souvient"}
+                    {t.count(pick.remembered)}
                   </span>
                 </div>
               </article>

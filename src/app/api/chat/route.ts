@@ -21,6 +21,10 @@ ${ROOMS.map((r) => `- ${r.room} « ${r.name} » : ${r.title}. ${r.text} (${r.fac
 - Les souvenirs s'effacent : dans les salles 1 à 4, le visiteur répare le souvenir en refaisant la découverte (couper l'ADN au bon endroit, trouver l'éclair radio dans le bruit, allumer les huit télescopes, déployer James-Webb dans l'ordre). Le cartel revient alors.
 - À la fin, le visiteur écrit une réussite qu'il espère d'ici 2046 : tu en écris le cartel, ses mots apparaissent en particules, et elle devient une étoile dans « le ciel des visiteurs », partagé par tous. Une étoile pâlit si personne ne clique sur « Je m'en souviens ».`;
 
+// The English visit (/en): same museum, its words as the visitor sees them there.
+const ENGLISH = `
+Le visiteur suit la visite en anglais : réponds en anglais sauf s'il écrit dans une autre langue. Sur sa page, les boutons s'appellent « Map » (le plan), « Calm mode » et « I remember this », les salles « Room 1 » à « Room 6 ».`;
+
 const SUGGEST = `Propose 4 questions très courtes (6 mots maximum chacune) que je pourrais te poser ensuite, dans ma langue, qui prolongent notre conversation et font découvrir le musée.
 Une question par ligne, sans numéro, sans puce, sans guillemets, rien d'autre.`;
 
@@ -43,6 +47,8 @@ export async function POST(req: Request) {
   const messages: unknown = body?.messages;
   if (!Array.isArray(messages) || !messages.length || !messages.every(valid)) return new Response("Requête invalide.", { status: 400 });
 
+  const system = body.lang === "en" ? SYSTEM + ENGLISH : SYSTEM;
+
   // Follow-up questions for the quick-question chips, from the conversation so far.
   if (body.suggest === true) {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -50,7 +56,7 @@ export async function POST(req: Request) {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: MODEL,
-        messages: [{ role: "system", content: SYSTEM }, ...messages.slice(-MAX_TURNS), { role: "user", content: SUGGEST }],
+        messages: [{ role: "system", content: system }, ...messages.slice(-MAX_TURNS), { role: "user", content: SUGGEST }],
         temperature: 0.8,
         max_completion_tokens: 700,
         reasoning_effort: "low",
@@ -72,7 +78,7 @@ export async function POST(req: Request) {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL,
-      messages: [{ role: "system", content: SYSTEM }, ...messages.slice(-MAX_TURNS)],
+      messages: [{ role: "system", content: system }, ...messages.slice(-MAX_TURNS)],
       temperature: 1,
       top_p: 1,
       max_completion_tokens: 2048,

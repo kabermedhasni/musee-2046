@@ -1,4 +1,7 @@
 // Every real fact below is sourced in SOURCES. Anything after 2026 is labelled fiction on the page.
+// French is the original; the English visit (/en) follows it line for line.
+
+export type Lang = "fr" | "en";
 
 export interface Room {
   stage: number;
@@ -134,3 +137,113 @@ export const SOURCES: [string, string][] = [
   ["Couche d'ozone", "https://fr.wikipedia.org/wiki/Couche_d%27ozone"],
   ["Restauration de Notre-Dame de Paris", "https://fr.wikipedia.org/wiki/Restauration_de_Notre-Dame_de_Paris"],
 ];
+
+// ---------- English ----------
+
+const ROOMS_EN_TEXT: Pick<Room, "room" | "name" | "title" | "text" | "facts">[] = [
+  {
+    room: "Room 1",
+    name: "Slightly mad scientists",
+    title: "Scissors to rewrite life",
+    text: "Two researchers turn a bacterium's immune system into a tool that cuts DNA exactly where they choose. In 2023, a first treatment born of their work is approved for sickle cell disease.",
+    facts: [
+      ["Year", "2012"],
+      ["By", "Emmanuelle Charpentier and Jennifer Doudna"],
+      ["Award", "Nobel Prize in Chemistry 2020"],
+    ],
+  },
+  {
+    room: "Room 2",
+    name: "Happy accidents",
+    title: "The signal forgotten in the archives",
+    text: "Searching through data recorded in 2001, a student spots a radio flash a few milliseconds long, coming from another galaxy. Nobody was looking for it. Thousands are known today: fast radio bursts.",
+    facts: [
+      ["Year", "2007"],
+      ["By", "Duncan Lorimer and his student David Narkevic"],
+      ["Instrument", "Parkes radio telescope, Australia"],
+    ],
+  },
+  {
+    room: "Room 3",
+    name: "Passionate collectives",
+    title: "A photo taken by the whole Earth",
+    text: "By linking eight radio telescopes, from the South Pole to Hawaii, more than two hundred researchers simulate an antenna the size of the planet. On 10 April 2019, they publish the first image of a black hole, at the heart of the galaxy M87.",
+    facts: [
+      ["Year", "2019"],
+      ["By", "The Event Horizon Telescope collaboration"],
+      ["Distance", "55 million light-years"],
+    ],
+  },
+  {
+    room: "Room 4",
+    name: "Committed teams",
+    title: "A golden mirror folded like origami",
+    text: "Too big for a rocket, the James Webb telescope launches folded. Its eighteen hexagonal mirrors unfold one by one, 1.5 million kilometres from Earth. It sees galaxies born a few hundred million years after the Big Bang.",
+    facts: [
+      ["Launch", "25 December 2021, from Kourou"],
+      ["By", "NASA, ESA and the Canadian Space Agency"],
+      ["Rocket", "Ariane 5"],
+    ],
+  },
+];
+const ROOMS_EN: Room[] = ROOMS.map((r, i) => ({ ...r, ...ROOMS_EN_TEXT[i] }));
+
+const CARDS_EN: Card[] = [
+  { year: 2008, title: "The LHC starts up", text: "Near Geneva, the world's largest particle accelerator sends its first beams around the ring." },
+  { year: 2010, title: "A genome written by computer", text: "The J. Craig Venter Institute brings to life a bacterium whose entire DNA was synthesised in a lab." },
+  { year: 2012, title: "The Higgs boson", text: "The ATLAS and CMS experiments observe the particle predicted in 1964, the one that gives the others their mass." },
+  { year: 2014, title: "Philae lands on a comet", text: "After ten years of travel, the European probe Rosetta sets a robot down on comet 67P." },
+  { year: 2015, title: "Gravitational waves", text: "LIGO picks up the ripple in spacetime from two merging black holes, a century after Einstein predicted it." },
+  { year: 2015, title: "The Paris Agreement", text: "Nearly every country in the world commits to keeping warming well below 2 °C." },
+  { year: 2015, title: "A rocket lands back", text: "For the first time, the first stage of an orbital rocket comes back and lands upright, ready to fly again." },
+  { year: 2020, title: "AlphaFold", text: "An AI predicts the shape of proteins almost as well as experiments do, a problem open for fifty years." },
+  { year: 2020, title: "mRNA vaccines", text: "The fruit of thirty years of research by Katalin Karikó and Drew Weissman, they are ready against Covid-19 in under a year." },
+  { year: 2022, title: "DART nudges an asteroid", text: "NASA deliberately crashes into Dimorphos and shortens its orbit: a first for planetary defence." },
+  { year: 2022, title: "Fusion ignition", text: "In California, a fusion reaction releases more energy than the lasers put into it." },
+  { year: 2023, title: "The ozone layer heals", text: "Thanks to the Montreal Protocol, the UN announces its recovery within a few decades." },
+  { year: 2024, title: "Notre-Dame reopens", text: "Five years after the fire, the cathedral opens its doors again, restored by craftspeople from all over France." },
+  { year: 2026, title: "The 20th Nuit de l'Info", text: "Thousands of students code until morning. Some come back from 2046." },
+];
+
+const INVENTIONS_EN = [
+  { year: 2031, title: "The clay fridge", text: "A terracotta jar, shown at the Lépine inventors' fair by a high-school student, keeps vaccines cool without electricity." },
+  { year: 2034, title: "The network patch", text: "A solar box the size of a bar of soap connects a whole village to the Internet." },
+  { year: 2039, title: "The rare-language translator", text: "Free and trained by the speakers themselves, it saved three thousand languages from oblivion." },
+];
+
+const STOPS_EN = [
+  { stop: 0, name: "Museum of Humanity's Achievements" },
+  { stop: 2, name: "Welcome to 2046" },
+  ...ROOMS_EN.map((r) => ({ stop: r.stage, name: r.title })),
+  { stop: 7, name: "Twenty years of achievements" },
+  { stop: 9, name: "Passage to 2046" },
+  { stop: 10, name: "Three inventions you barely remember" },
+  { stop: 11, name: "A planet that held on" },
+  { stop: 12, name: "The rest is written tonight" },
+];
+
+const SOURCES_EN: [string, string][] = [
+  ["CRISPR-Cas9", "https://en.wikipedia.org/wiki/CRISPR"],
+  ["Fast radio burst (Lorimer burst)", "https://en.wikipedia.org/wiki/Fast_radio_burst"],
+  ["Event Horizon Telescope", "https://en.wikipedia.org/wiki/Event_Horizon_Telescope"],
+  ["James Webb Space Telescope", "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope"],
+  ["Large Hadron Collider", "https://en.wikipedia.org/wiki/Large_Hadron_Collider"],
+  ["Mycoplasma laboratorium", "https://en.wikipedia.org/wiki/Mycoplasma_laboratorium"],
+  ["Higgs boson", "https://en.wikipedia.org/wiki/Higgs_boson"],
+  ["Rosetta and Philae", "https://en.wikipedia.org/wiki/Rosetta_(spacecraft)"],
+  ["Gravitational waves", "https://en.wikipedia.org/wiki/Gravitational_wave"],
+  ["Paris Agreement", "https://en.wikipedia.org/wiki/Paris_Agreement"],
+  ["Falcon 9", "https://en.wikipedia.org/wiki/Falcon_9"],
+  ["AlphaFold", "https://en.wikipedia.org/wiki/AlphaFold"],
+  ["mRNA vaccine", "https://en.wikipedia.org/wiki/MRNA_vaccine"],
+  ["Double Asteroid Redirection Test", "https://en.wikipedia.org/wiki/Double_Asteroid_Redirection_Test"],
+  ["National Ignition Facility", "https://en.wikipedia.org/wiki/National_Ignition_Facility"],
+  ["Ozone layer", "https://en.wikipedia.org/wiki/Ozone_layer"],
+  ["Restoration of Notre-Dame de Paris", "https://en.wikipedia.org/wiki/Restoration_of_Notre-Dame_de_Paris"],
+];
+
+/** The visit's content in one language. */
+export const visit = (lang: Lang) =>
+  lang === "en"
+    ? { ROOMS: ROOMS_EN, CARDS: CARDS_EN, INVENTIONS: INVENTIONS_EN, STOPS: STOPS_EN, SOURCES: SOURCES_EN }
+    : { ROOMS, CARDS, INVENTIONS, STOPS, SOURCES };

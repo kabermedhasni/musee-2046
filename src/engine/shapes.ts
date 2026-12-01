@@ -285,6 +285,6 @@ export function buildShapes(n: number, family: string): Record<ShapeName, Float3
   const gens: Record<Exclude<ShapeName, "words">, Gen> = { galaxy, orrery, helix, pulse, blackhole, mirror, river, light, gears, earth };
   const out = {} as Record<ShapeName, Float32Array>;
   for (const [name, gen] of Object.entries(gens)) out[name as ShapeName] = make(n, name, (put, r, g) => gen(n, put, r, g));
-  out.words = make(n, "words", (put, r, g) => words(n, put, r, g, family, "À vous"));
+  out.words = make(n, "words", (put, r, g) => words(n, put, r, g, family, document.documentElement.lang === "en" ? "Your turn" : "À vous"));
   return out;
 }

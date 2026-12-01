@@ -4,24 +4,70 @@ import { useEffect, useRef, useState } from "react";
 import { ask, suggest, type Msg } from "@/chat/ask";
 import { createOrb } from "@/chat/orb";
 import { sentences } from "@/chat/speech";
+import { bestVoice } from "@/audio/script";
 import { useMic } from "@/chat/useMic";
+import type { Lang } from "@/content/visit";
 import "./guide.css";
 
-const CHIPS_KEY = "lune-chips";
-// First visit: these. Afterwards: the follow-ups Lune proposed last time, remembered in this browser.
-const SUGGESTIONS = ["Que s'est-il passé en 2012 ?", "Raconte-moi la salle 6", "Comment marche ce musée ?", "Une invention de 2046 ?"];
-const STATUS_TEXT = { idle: "Guide du musée · en ligne", thinking: "Lune réfléchit…", speaking: "Lune répond…" };
-type Status = keyof typeof STATUS_TEXT;
-const MIC_NOTE = { starting: "Autorisez le micro…", recording: "J'écoute… appuyez à nouveau pour terminer.", transcribing: "Transcription en cours…" };
-const THOUGHTS = ["Lune réfléchit", "Elle fouille ses souvenirs de 2046", "Elle consulte les archives du musée", "Elle rassemble ses idées"];
+type Status = "idle" | "thinking" | "speaking";
+const TEXT = {
+  fr: {
+    voice: "fr-FR",
+    // First visit: these. Afterwards: the follow-ups Lune proposed last time, remembered in this browser.
+    chips: ["Que s'est-il passé en 2012 ?", "Raconte-moi la salle 6", "Comment marche ce musée ?", "Une invention de 2046 ?"],
+    status: { idle: "Guide du musée · en ligne", thinking: "Lune réfléchit…", speaking: "Lune répond…" },
+    mic: { starting: "Autorisez le micro…", recording: "J'écoute… appuyez à nouveau pour terminer.", transcribing: "Transcription en cours…" },
+    thoughts: ["Lune réfléchit", "Elle fouille ses souvenirs de 2046", "Elle consulte les archives du musée", "Elle rassemble ses idées"],
+    hello: ["Bonsoir ! Je suis ", ", votre guide. Une question sur le musée ?"],
+    orb: ["Parler à Lune, le guide du musée", "Fermer Lune, le guide du musée"],
+    panel: "Lune, guide du musée",
+    reset: "Nouvelle conversation",
+    close: "Fermer",
+    eyebrow: "Guide du musée",
+    welcome: "Bonsoir, voyageur du temps.",
+    intro: "Posez-moi vos questions sur les salles, les dates ou les inventions de 2046.",
+    listen: ["Écouter", "Arrêter"],
+    label: "Votre question à Lune",
+    placeholder: "Demandez n'importe quoi à Lune…",
+    dictate: ["Dicter une question", "Arrêter l'enregistrement"],
+    send: ["Envoyer", "Arrêter la réponse"],
+    note: "Lune peut se tromper : vérifiez les faits importants. La voix dictée est envoyée à Groq.",
+    // The server's own message is French: shown as is.
+    lost: (message: string) => `${message || "La connexion avec 2046 s'est interrompue."} Réessayez dans un instant.`,
+    cut: "Réponse interrompue.",
+  },
+  en: {
+    voice: "en-GB",
+    chips: ["What happened in 2012?", "Tell me about room 6", "How does this museum work?", "An invention from 2046?"],
+    status: { idle: "Museum guide · online", thinking: "Lune is thinking…", speaking: "Lune is answering…" },
+    mic: { starting: "Allow the microphone…", recording: "Listening… tap again to finish.", transcribing: "Transcribing…" },
+    thoughts: ["Lune is thinking", "She is searching her memories of 2046", "She is checking the museum archives", "She is gathering her thoughts"],
+    hello: ["Good evening! I'm ", ", your guide. Any questions about the museum?"],
+    orb: ["Talk to Lune, the museum guide", "Close Lune, the museum guide"],
+    panel: "Lune, museum guide",
+    reset: "New conversation",
+    close: "Close",
+    eyebrow: "Museum guide",
+    welcome: "Good evening, time traveller.",
+    intro: "Ask me about the rooms, the dates or the inventions of 2046.",
+    listen: ["Listen", "Stop"],
+    label: "Your question for Lune",
+    placeholder: "Ask Lune anything…",
+    dictate: ["Dictate a question", "Stop recording"],
+    send: ["Send", "Stop the answer"],
+    note: "Lune can make mistakes: check important facts. Dictated speech is sent to Groq.",
+    lost: () => "The connection with 2046 was lost. Try again in a moment.",
+    cut: "Answer interrupted.",
+  },
+};
 
 // Waiting for the first word: bouncing moons and a line that changes while the model reasons.
-function Thinking() {
+function Thinking({ thoughts }: { thoughts: string[] }) {
   const [n, setN] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setN((x) => (x + 1) % THOUGHTS.length), 2600);
+    const id = setInterval(() => setN((x) => (x + 1) % thoughts.length), 2600);
     return () => clearInterval(id);
-  }, []);
+  }, [thoughts]);
   return (
     <div className="guide__wait">
       <span className="guide__dots" aria-hidden="true">
@@ -30,7 +76,7 @@ function Thinking() {
         <i />
       </span>
       <p key={n} className="guide__thinking">
-        {THOUGHTS[n]}
+        {thoughts[n]}
       </p>
     </div>
   );
@@ -44,13 +90,17 @@ function Rich({ text }: { text: string }) {
     .map((part, i) => (part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : part));
 }
 
-export default function Guide() {
+export default function Guide({ lang }: { lang: Lang }) {
+  const t = TEXT[lang];
+  const chipsKey = lang === "fr" ? "lune-chips" : `lune-chips-${lang}`;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [status, setStatus] = useState<Status>("idle");
   const [draft, setDraft] = useState("");
   const [hello, setHello] = useState(false);
-  const [chips, setChips] = useState(SUGGESTIONS);
+  // Quick questions belong to a language: switching mid-visit brings back that language's own (the conversation stays).
+  const [saved, setSaved] = useState<{ lang: Lang; list: string[] } | null>(null);
+  const chips = saved?.lang === lang ? saved.list : t.chips;
   const [reading, setReading] = useState<number | null>(null); // index of the answer being read aloud
   // Holding the utterances also stops Chrome from garbage-collecting them before their end event.
   const speechRef = useRef<SpeechSynthesisUtterance[]>([]);
@@ -61,9 +111,10 @@ export default function Guide() {
   const rippleRef = useRef<HTMLSpanElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   // Dictated text lands in the box, so the visitor can correct it before sending.
-  const mic = useMic((text) => {
+  const mic = useMic(lang, (text) => {
     setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text).slice(0, 2000));
     inputRef.current?.focus();
   });
@@ -200,6 +251,26 @@ export default function Guide() {
     if (log) log.scrollTop = log.scrollHeight;
   }, [msgs]);
 
+  // On a phone the panel fills the screen. The keyboard shrinks only the visual viewport, so the panel follows
+  // it: header and box stay in view instead of the page sliding under the keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const panel = panelRef.current;
+    if (!open || !vv || !panel) return;
+    const fit = () => {
+      panel.style.setProperty("--vv-h", `${vv.height}px`);
+      panel.style.setProperty("--vv-top", `${vv.offsetTop}px`);
+      if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, [open]);
+
   const stopReading = () => {
     speechRef.current = [];
     window.speechSynthesis?.cancel();
@@ -212,7 +283,8 @@ export default function Guide() {
     mic.cancel(); // the mic would record Lune's own voice
     const queue = sentences(text).map((s) => {
       const u = new SpeechSynthesisUtterance(s);
-      u.lang = "fr-FR"; // shortcut: French voice even for other languages; detect the language if visitors use them
+      u.lang = t.voice; // shortcut: the page's language, even when the visitor writes in another; detect it if visitors do
+      u.voice = bestVoice(window.speechSynthesis.getVoices(), u.lang) ?? null;
       return u;
     });
     if (!queue.length) return;
@@ -233,13 +305,15 @@ export default function Guide() {
     }
     setOpen(next);
     setHello(false);
+    window.dispatchEvent(new CustomEvent("lune-open", { detail: next })); // the museum's sound makes way
     if (next) {
       try {
-        const saved: unknown = JSON.parse(localStorage.getItem(CHIPS_KEY) ?? "null");
-        if (Array.isArray(saved) && saved.length && saved.every((x) => typeof x === "string")) setChips(saved);
+        const saved: unknown = JSON.parse(localStorage.getItem(chipsKey) ?? "null");
+        if (Array.isArray(saved) && saved.length && saved.every((x) => typeof x === "string")) setSaved({ lang, list: saved });
       } catch {}
     }
-    if (next) setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 120);
+    // On a touch screen the keyboard would jump up over the opening panel: the visitor taps the box when ready.
+    if (next && !window.matchMedia("(pointer: coarse)").matches) setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 120);
     else orbRef.current?.focus({ preventScroll: true });
   };
 
@@ -297,29 +371,29 @@ export default function Guide() {
     });
     let failed = "";
     try {
-      for await (const chunk of ask(history, ac.signal)) {
+      for await (const chunk of ask(history, lang, ac.signal)) {
         setStatus("speaking");
         full += chunk;
       }
     } catch (err) {
       if (!ac.signal.aborted) {
         console.error("Lune:", err);
-        failed = (err as Error).message || "La connexion avec 2046 s'est interrompue.";
+        failed = t.lost((err as Error).message);
       }
     } finally {
       ended = true;
       await reveal;
-      patch((c) => c || (failed ? `${failed} Réessayez dans un instant.` : "Réponse interrompue."));
+      patch((c) => c || failed || t.cut);
       setStatus("idle");
       abortRef.current = null;
     }
     // Then fresh quick questions from this answer, for the welcome screen next time (ignored if a newer turn started).
     if (!full.trim() || failed || ac.signal.aborted) return;
-    const list = await suggest([...history, { role: "assistant", content: full }]);
+    const list = await suggest([...history, { role: "assistant", content: full }], lang);
     if (!list.length || turn !== turnRef.current) return;
-    setChips(list);
+    setSaved({ lang, list });
     try {
-      localStorage.setItem(CHIPS_KEY, JSON.stringify(list));
+      localStorage.setItem(chipsKey, JSON.stringify(list));
     } catch {}
   };
 
@@ -329,7 +403,7 @@ export default function Guide() {
     mic.cancel();
     turnRef.current++;
     setMsgs([]);
-    inputRef.current?.focus();
+    if (!window.matchMedia("(pointer: coarse)").matches) inputRef.current?.focus();
   };
 
   const busy = status !== "idle";
@@ -338,14 +412,16 @@ export default function Guide() {
   return (
     <div className="guide">
       <p className={`guide__hello${hello && !open ? " is-on" : ""}`} aria-hidden="true" onClick={() => toggle(true)}>
-        Bonsoir ! Je suis <strong>Lune</strong>, votre guide. Une question sur le musée ?
+        {t.hello[0]}
+        <strong>Lune</strong>
+        {t.hello[1]}
       </p>
 
       <button
         ref={orbRef}
         type="button"
         className={`guide__orb${open ? " is-open" : ""}`}
-        aria-label={open ? "Fermer Lune, le guide du musée" : "Parler à Lune, le guide du musée"}
+        aria-label={t.orb[open ? 1 : 0]}
         aria-expanded={open}
         aria-controls="lune"
         onClick={() => toggle()}
@@ -362,11 +438,12 @@ export default function Guide() {
       </button>
 
       <section
+        ref={panelRef}
         id="lune"
         className={`guide__panel${open ? " is-open" : ""}`}
         data-status={status}
         role="dialog"
-        aria-label="Lune, guide du musée"
+        aria-label={t.panel}
         aria-hidden={!open}
         inert={!open}
         data-lenis-prevent
@@ -376,14 +453,14 @@ export default function Guide() {
           <span className="guide__mini" aria-hidden="true" />
           <div className="guide__who">
             <h2 className="guide__name">Lune</h2>
-            <p className="guide__status">{STATUS_TEXT[status]}</p>
+            <p className="guide__status">{t.status[status]}</p>
           </div>
-          <button type="button" className="guide__icon" aria-label="Nouvelle conversation" title="Nouvelle conversation" onClick={reset} disabled={!msgs.length}>
+          <button type="button" className="guide__icon" aria-label={t.reset} title={t.reset} onClick={reset} disabled={!msgs.length}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />
             </svg>
           </button>
-          <button type="button" className="guide__icon guide__icon--close" aria-label="Fermer" onClick={() => toggle(false)}>
+          <button type="button" className="guide__icon guide__icon--close" aria-label={t.close} onClick={() => toggle(false)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -393,9 +470,9 @@ export default function Guide() {
         <div ref={logRef} className="guide__log" role="log" aria-live="polite" aria-busy={busy} style={{ "--i": 1 } as React.CSSProperties}>
           {msgs.length === 0 ? (
             <div className="guide__empty">
-              <p className="guide__eyebrow">Guide du musée</p>
-              <h3>Bonsoir, voyageur du temps.</h3>
-              <p>Posez-moi vos questions sur les salles, les dates ou les inventions de 2046.</p>
+              <p className="guide__eyebrow">{t.eyebrow}</p>
+              <h3>{t.welcome}</h3>
+              <p>{t.intro}</p>
               <div className="guide__chips">
                 {chips.map((s, i) => (
                   <button key={s} type="button" className="guide__chip" style={{ "--i": i } as React.CSSProperties} onClick={() => send(s)}>
@@ -414,7 +491,7 @@ export default function Guide() {
                 <div key={i} className="guide__msg guide__msg--ai">
                   <span className="guide__mini guide__mini--s" aria-hidden="true" />
                   {i === last && status === "thinking" ? (
-                    <Thinking />
+                    <Thinking thoughts={t.thoughts} />
                   ) : (
                     <p>
                       <Rich text={m.content} />
@@ -426,7 +503,7 @@ export default function Guide() {
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         {reading === i ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7" />}
                       </svg>
-                      {reading === i ? "Arrêter" : "Écouter"}
+                      {t.listen[reading === i ? 1 : 0]}
                     </button>
                   )}
                 </div>
@@ -446,7 +523,7 @@ export default function Guide() {
         >
           <div className="guide__field">
             <label htmlFor="lune-q" className="sr-only">
-              Votre question à Lune
+              {t.label}
             </label>
             <textarea
               ref={inputRef}
@@ -454,7 +531,7 @@ export default function Guide() {
               rows={1}
               maxLength={2000}
               value={draft}
-              placeholder="Demandez n'importe quoi à Lune…"
+              placeholder={t.placeholder}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -466,7 +543,7 @@ export default function Guide() {
             <button
               type="button"
               className={`guide__mic${mic.state === "recording" ? " is-recording" : ""}`}
-              aria-label={mic.state === "recording" ? "Arrêter l'enregistrement" : "Dicter une question"}
+              aria-label={t.dictate[mic.state === "recording" ? 1 : 0]}
               onClick={() => {
                 stopReading();
                 mic.toggle();
@@ -477,14 +554,14 @@ export default function Guide() {
                 {mic.state === "recording" ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />}
               </svg>
             </button>
-            <button type="submit"className={`guide__send${busy ? " is-stop" : ""}`} aria-label={busy ? "Arrêter la réponse" : "Envoyer"} disabled={!busy && !draft.trim()}>
+            <button type="submit" className={`guide__send${busy ? " is-stop" : ""}`} aria-label={t.send[busy ? 1 : 0]} disabled={!busy && !draft.trim()}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 {busy ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M12 19V5M6 11l6-6 6 6" />}
               </svg>
             </button>
           </div>
           <p className="guide__note" role="status">
-            {mic.state !== "idle" ? MIC_NOTE[mic.state] : mic.error || "Lune peut se tromper : vérifiez les faits importants. La voix dictée est envoyée à Groq."}
+            {mic.state !== "idle" ? t.mic[mic.state] : mic.error || t.note}
           </p>
         </form>
       </section>

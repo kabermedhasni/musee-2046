@@ -18,6 +18,7 @@ npm run build && npm start   # version de production (Vercel ou tout hébergeur 
 - **Les textes sont du vrai HTML placé dans le monde 3D** (même calcul que le `CSS3DRenderer` de three.js) : la caméra vole à travers eux. Ils restent nets, sélectionnables et lisibles par les lecteurs d'écran.
 - **Lenis + GSAP** : Lenis lisse le défilement natif, GSAP pilote une seule boucle d'animation pour le défilement, la caméra, les lettres et le rendu, sans aucune désynchronisation.
 - Le défilement est une timeline : `src/engine/path.ts` décrit chaque arrêt (position de caméra, focale, roulis, forme du nuage, année).
+- Un coup de molette ou de doigt va au plus jusqu'à la salle suivante, sans la dépasser ; le suivant repart aussitôt (`src/engine/swipe.ts`).
 - **Souvenirs à réparer** (`src/components/Repair.tsx`) : dans les salles 1 à 4, la sculpture arrive éclatée et le cartel a disparu. Le visiteur refait la découverte (couper l'ADN, trouver l'éclair radio, allumer les huit télescopes, déployer James-Webb dans l'ordre) et la sculpture se recolle.
 - **Le ciel des visiteurs** (`src/components/Sky.tsx`, `src/app/api/stars/route.ts`) : à la fin, le visiteur écrit une réussite qu'il espère pour 2046. Lune la modère et en écrit le cartel, les particules forment son titre, et elle devient une étoile partagée par tous. Une étoile pâlit si personne ne clique « Je m'en souviens ».
 
@@ -40,6 +41,9 @@ Sans configuration, le ciel vit en mémoire du serveur : il marche en local mais
 
 ## Accessibilité
 
+- **Son** : activé d'office (le navigateur peut le retenir jusqu'au premier clic, toucher ou appui sur une touche) ; deux boutons en haut coupent la musique (synthétisée dans `src/audio/music.ts`) et la lecture à voix haute (`src/audio/narrator.ts`).
+- **Voix** : un narrateur ElevenLabs, enregistré une fois pour toutes dans `public/voice/fr/` (`npm run voice`, avec `ELEVENLABS_API_KEY` dans `.env` ; le site n'a pas besoin de la clé). Les textes à dire sont dans `src/audio/lines.fr.json` : après avoir modifié un texte du musée, copiez-y la ligne signalée dans la console, puis relancez `npm run voice`. Une ligne sans enregistrement reste muette (les voix du navigateur sonnent trop robotiques).
+- **English** : `/en`, et le bouton EN/FR en haut change de langue sur place, sans recharger ni quitter la salle. Textes dans `src/content/visit.ts` et en tête de chaque composant ; le narrateur anglais s'enregistre avec `npm run voice -- --lang=en` (lignes dans `src/audio/lines.en.json`, à régénérer avec `scripts/list-lines.js` après un changement de texte).
 - **Mode calme** (bouton en haut à droite, activé d'office si le système demande moins d'animations) : le même musée en page de lecture classique, la 3D se contente de suivre doucement.
 - Sans JavaScript ou sans WebGL, la page s'affiche directement en mode calme.
 - Navigation au clavier, plan de la visite en boîte de dialogue native, contrastes vérifiés, `lang="fr"`.
