@@ -7,12 +7,13 @@ Nuit de l'Info 2026. Vous écrivez n'importe quoi dans le prompt d'une IA obscur
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm run build    # export statique dans out/, à déposer sur n'importe quel hébergeur
+npm run build && npm start   # version de production (Vercel ou tout hébergeur Node)
 ```
 
 ## Comment c'est construit
 
-- **Next.js 16**, export statique (`output: "export"`).
+- **Next.js 16**. Plus d'export statique : la route `src/app/api/chat/route.ts` tourne côté serveur pour garder secrète la clé Groq (`GROQ_API_KEY` dans `.env`, à recopier dans les variables d'environnement de l'hébergeur).
+- **Lune**, la guide (`src/components/Guide.tsx`) : un shader WebGL (`src/chat/orb.ts`) et un chat branché sur `openai/gpt-oss-20b` via Groq, réponses en streaming.
 - **three.js** : un seul nuage de 26 000 particules qui se transforme en chaque œuvre (ADN, sursaut radio, trou noir, miroir de James-Webb, engrenages, Terre, texte), un champ d'étoiles infini qui s'étire en traînées avec la vitesse, un tunnel temporel, bloom et aberration chromatique.
 - **Les textes sont du vrai HTML placé dans le monde 3D** (même calcul que le `CSS3DRenderer` de three.js) : la caméra vole à travers eux. Ils restent nets, sélectionnables et lisibles par les lecteurs d'écran.
 - **Lenis + GSAP** : Lenis lisse le défilement natif, GSAP pilote une seule boucle d'animation pour le défilement, la caméra, les lettres et le rendu, sans aucune désynchronisation.
