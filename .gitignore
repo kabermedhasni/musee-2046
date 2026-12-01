@@ -42,3 +42,6 @@ next-env.d.ts
 
 # plugins
 .impeccable
+# voice recordings in progress
+/.voice-new
+/.voice-new-*
