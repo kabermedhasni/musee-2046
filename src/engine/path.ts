@@ -40,19 +40,19 @@ const EMBER = "#ff8a3d";
 
 // The whole visit. Each key is a stop; the scroll flies the camera between them.
 export const KEYS: Key[] = [
-  { label: "Accueil", anchor: [0, 0, -300], cam: [0, 24, 40], fov: 50, roll: 0, shape: "galaxy", rot: [0.95, 0, 0.2], spin: 0.15, year: 2026, colors: [COBALT, STAR, MOON], travel: 0, hold: 0.6 },
-  { label: "La brèche", anchor: [0, 0, -300], cam: [0, 4, -262], fov: 78, roll: -0.35, shape: "galaxy", rot: [0.95, 0, 0.2], spin: 0.15, year: 2046, colors: [COBALT, STAR, MOON], travel: 1.8, hold: 0 },
-  { label: "Bienvenue", anchor: [0, 0, -620], cam: [-30, 26, -540], look: [-14, 0, 0], fov: 48, roll: 0.12, shape: "orrery", rot: [0.35, 0, 0], spin: 0.25, year: 2046, colors: [MOON, STAR, COBALT], travel: 1.2, hold: 0.8 },
-  { label: "Salle 1, savants un peu fous", anchor: [110, 20, -930], cam: [144, 26, -900], look: [0, 4, 0], fov: 38, roll: -0.28, shape: "helix", rot: [0, 0, 0.35], spin: 0.6, year: 2012, colors: [COBALT, STAR, COBALT], travel: 1.3, hold: 0.8 },
-  { label: "Salle 2, hasards heureux", anchor: [-60, -30, -1300], cam: [-20, -10, -1100], look: [16, 0, -2.5], fov: 22, roll: 0, shape: "pulse", spin: 0.2, year: 2007, colors: [STAR, COBALT, MOON], travel: 1.3, hold: 0.8 },
-  { label: "Salle 3, collectifs passionnés", anchor: [50, 70, -1650], cam: [64, 162, -1600], look: [15.4, 0, -4.3], fov: 52, roll: Math.PI, shape: "blackhole", rot: [0.25, 0, 0], spin: 0.3, year: 2019, colors: [EMBER, MOON, STAR], travel: 1.4, hold: 0.8 },
-  { label: "Salle 4, équipes engagées", anchor: [-40, 10, -2000], cam: [-40, 10, -1900], look: [20, 0, 0], fov: 42, roll: TAU, shape: "mirror", spin: 0.12, year: 2021, colors: [MOON, MOON, STAR], travel: 1.4, hold: 0.8 },
-  { label: "Vingt ans de réussites", anchor: [0, 0, -2350], cam: [-150, 14, -2290], look: [-150, 0, 0], fov: 50, roll: TAU, shape: "river", year: 2006, colors: [STAR, COBALT, MOON], travel: 1.3, hold: 0.5 },
-  { label: "Vingt ans de réussites", anchor: [0, 0, -2350], cam: [150, 14, -2290], look: [150, 0, 0], fov: 50, roll: TAU, shape: "river", year: 2026, colors: [STAR, COBALT, MOON], travel: 5.2, hold: 0.3, linear: true },
-  { label: "Passage vers 2046", anchor: [0, 0, -2950], cam: [0, 0, -2470], fov: 66, roll: TAU, shape: "light", year: 2026, colors: [STAR, MOON, COBALT], travel: 1.3, hold: 0.8 },
-  { label: "Salle 5, inventeurs du dimanche", anchor: [0, -4, -3240], cam: [16, -6, -3160], look: [-11.6, 0, 2.8], fov: 44, roll: 2 * TAU, shape: "gears", spin: 0.18, year: 2034, colors: [MOON, COBALT, STAR], travel: 1.7, hold: 1.0 },
-  { label: "Salle 6, la Terre en 2046", anchor: [0, -40, -3620], cam: [-72, -18, -3560], look: [10.2, 0, 12.3], fov: 40, roll: 2 * TAU - 0.15, shape: "earth", rot: [0.2, 0, 0], spin: 0.3, year: 2046, colors: [COBALT, STAR, MOON], travel: 1.5, hold: 1.0 },
-  { label: "Sortie", anchor: [0, 0, -3950], cam: [0, 0, -3830], look: [0, -18, 0], fov: 45, roll: 2 * TAU, shape: "words", year: 2026, colors: [MOON, MOON, STAR], travel: 1.5, hold: 1.4 },
+  { label: "Accueil", anchor: [0, 0, -300], cam: [0, 24, 40], fov: 50, roll: 0, shape: "galaxy", rot: [0.95, 0, 0.2], spin: 0.15, year: 2026, colors: [COBALT, STAR, MOON], travel: 0, hold: 0.15 },
+  { label: "La brèche", anchor: [0, 0, -300], cam: [0, 4, -262], fov: 78, roll: -0.35, shape: "galaxy", rot: [0.95, 0, 0.2], spin: 0.15, year: 2046, colors: [COBALT, STAR, MOON], travel: 1.0, hold: 0 },
+  { label: "Bienvenue", anchor: [0, 0, -620], cam: [-30, 26, -540], look: [-14, 0, 0], fov: 48, roll: 0.12, shape: "orrery", rot: [0.35, 0, 0], spin: 0.25, year: 2046, colors: [MOON, STAR, COBALT], travel: 0.7, hold: 0.25 },
+  { label: "Salle 1, savants un peu fous", anchor: [110, 20, -930], cam: [144, 26, -900], look: [0, 4, 0], fov: 38, roll: -0.28, shape: "helix", rot: [0, 0, 0.35], spin: 0.6, year: 2012, colors: [COBALT, STAR, COBALT], travel: 0.7, hold: 0.25 },
+  { label: "Salle 2, hasards heureux", anchor: [-60, -30, -1300], cam: [-20, -10, -1100], look: [16, 0, -2.5], fov: 22, roll: 0, shape: "pulse", spin: 0.2, year: 2007, colors: [STAR, COBALT, MOON], travel: 0.7, hold: 0.25 },
+  { label: "Salle 3, collectifs passionnés", anchor: [50, 70, -1650], cam: [64, 162, -1600], look: [15.4, 0, -4.3], fov: 52, roll: Math.PI, shape: "blackhole", rot: [0.25, 0, 0], spin: 0.3, year: 2019, colors: [EMBER, MOON, STAR], travel: 0.7, hold: 0.25 },
+  { label: "Salle 4, équipes engagées", anchor: [-40, 10, -2000], cam: [-40, 10, -1900], look: [20, 0, 0], fov: 42, roll: TAU, shape: "mirror", spin: 0.12, year: 2021, colors: [MOON, MOON, STAR], travel: 0.7, hold: 0.25 },
+  { label: "Vingt ans de réussites", anchor: [0, 0, -2350], cam: [-150, 14, -2290], look: [-150, 0, 0], fov: 50, roll: TAU, shape: "river", year: 2006, colors: [STAR, COBALT, MOON], travel: 0.7, hold: 0.2 },
+  { label: "Vingt ans de réussites", anchor: [0, 0, -2350], cam: [150, 14, -2290], look: [150, 0, 0], fov: 50, roll: TAU, shape: "river", year: 2026, colors: [STAR, COBALT, MOON], travel: 5.2, hold: 0.1, linear: true },
+  { label: "Passage vers 2046", anchor: [0, 0, -2950], cam: [0, 0, -2470], fov: 66, roll: TAU, shape: "light", year: 2026, colors: [STAR, MOON, COBALT], travel: 0.7, hold: 0.25 },
+  { label: "Salle 5, inventeurs du dimanche", anchor: [0, -4, -3240], cam: [16, -6, -3160], look: [-11.6, 0, 2.8], fov: 44, roll: 2 * TAU, shape: "gears", spin: 0.18, year: 2034, colors: [MOON, COBALT, STAR], travel: 0.9, hold: 0.3 },
+  { label: "Salle 6, la Terre en 2046", anchor: [0, -40, -3620], cam: [-72, -18, -3560], look: [10.2, 0, 12.3], fov: 40, roll: 2 * TAU - 0.15, shape: "earth", rot: [0.2, 0, 0], spin: 0.3, year: 2046, colors: [COBALT, STAR, MOON], travel: 0.8, hold: 0.3 },
+  { label: "Sortie", anchor: [0, 0, -3950], cam: [0, 0, -3830], look: [0, -18, 0], fov: 45, roll: 2 * TAU, shape: "words", year: 2026, colors: [MOON, MOON, STAR], travel: 0.8, hold: 0.3 },
 ];
 
 export const smooth = (a: number, b: number, x: number) => {

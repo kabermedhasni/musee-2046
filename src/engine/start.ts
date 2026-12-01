@@ -10,7 +10,7 @@ gsap.registerPlugin(SplitText, ScrambleTextPlugin);
 
 export interface Engine {
   goTo(stop: number): void;
-  launch(query: string): void;
+  launch(): void;
   stage(): number;
   setCalm(on: boolean): void;
   destroy(): void;
@@ -65,7 +65,6 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   const track = $<HTMLElement>(".track");
   const hudYear = $<HTMLElement>("[data-hud=year]");
   const cue = $<HTMLElement>(".cue");
-  const input = root.querySelector<HTMLInputElement>("#requete");
 
   await Promise.race([document.fonts.load(`800 100px ${family}`), new Promise((r) => setTimeout(r, 2500))]);
   // React dev mode mounts twice; the first mount must not touch the DOM.
@@ -246,17 +245,6 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   );
   plates.forEach((p) => io.observe(p.el));
 
-  // Start typing anywhere on the first screen and it goes into the prompt.
-  const onKey = (e: KeyboardEvent) => {
-    if (!input || calm || stage > 0.3 || e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey) return;
-    const tag = (document.activeElement as HTMLElement | null)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON" || tag === "A" || tag === "SUMMARY") return;
-    e.preventDefault();
-    input.focus();
-    input.value += e.key;
-  };
-  window.addEventListener("keydown", onKey);
-
   const state = { intro: 0, flash: 0 };
   let stage = 0;
   let speed = 0;
@@ -410,7 +398,9 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
     gsap.to(state, { intro: 1, duration: 2.2, delay: 0.35, ease: "power2.out" });
   });
 
+  let liftoff: gsap.core.Tween | null = null;
   const goTo = (stop: number, duration?: number) => {
+    liftoff?.kill(); // a newer jump cancels a launch still waiting on its flash
     glide = null;
     if (calm) {
       const target = plates.find((p) => p.stage === stop && p.kind === "plate");
@@ -436,12 +426,10 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
 
   return {
     goTo,
-    launch(query: string) {
-      const echo = query.trim() || "n'importe quoi";
-      root.querySelectorAll("[data-echo]").forEach((el) => (el.textContent = echo));
-      gsap.timeline().to(state, { flash: 1, duration: 0.12, ease: "power2.in" }).to(state, { flash: 0, duration: 1.1, ease: "power2.out" });
-      input?.blur();
-      goTo(2, calm ? undefined : 7.5);
+    launch() {
+      const flash = gsap.timeline().to(state, { flash: 1, duration: 0.12, ease: "power2.in" }).to(state, { flash: 0, duration: 1.1, ease: "power2.out" });
+      liftoff?.kill();
+      liftoff = gsap.delayedCall(flash.duration(), () => goTo(2, calm ? undefined : 7.5));
     },
     setCalm,
     stage: () => (calm ? calmTarget : stage),
@@ -452,13 +440,13 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
       window.removeEventListener("resize", onResize);
       world.removeEventListener("scroll", onWorldScroll);
       window.removeEventListener("pointermove", onPointer);
-      window.removeEventListener("keydown", onKey);
       plates.forEach((p) => {
         p.tl?.kill();
         p.split?.revert();
         p.lines?.revert();
       });
       gsap.killTweensOf(state);
+      liftoff?.kill();
       scene?.dispose();
     },
   };

@@ -118,25 +118,11 @@ export default function Museum() {
             <p className="hero__dates" data-rise>
               2006 – 2046
             </p>
-            <form
-              className="prompt"
-              data-rise
-              onSubmit={(e) => {
-                e.preventDefault();
-                engineRef.current?.launch(new FormData(e.currentTarget).get("q")?.toString() ?? "");
-              }}
-            >
-              <label htmlFor="requete">Une IA obscure attend votre requête. Écrivez n&apos;importe quoi, elle vous enverra en 2046.</label>
-              <div className="prompt__line">
-                <span className="prompt__caret" aria-hidden="true">
-                  ›
-                </span>
-                <input id="requete" name="q" autoComplete="off" spellCheck={false} maxLength={80} placeholder="Écrivez n'importe quoi" />
-                <button type="submit" className="pill pill--moon">
-                  Lancer le voyage
-                </button>
-              </div>
-            </form>
+            <div className="launch" data-rise>
+              <button type="button" className="pill pill--moon" onClick={() => engineRef.current?.launch()}>
+                Lancer le voyage
+              </button>
+            </div>
           </section>
 
           <div className="plate plate--giga" data-kind="giga" data-stage="0.22" data-pass="0.62" data-in="0.04" data-out="0.6" aria-hidden="true">
@@ -148,7 +134,7 @@ export default function Museum() {
               Bienvenue en 2046
             </h2>
             <p className="wall" data-rise>
-              Votre requête « <span data-echo>n&apos;importe quoi</span> » vous a projeté vingt ans dans le futur, au Musée des réussites de l&apos;Humanité. Six salles, quarante ans
+              Vous voici projeté vingt ans dans le futur, au Musée des réussites de l&apos;Humanité. Six salles, quarante ans
               d&apos;inventions, de découvertes et d&apos;aventures humaines.
             </p>
             <p className="wall wall--moon" data-rise>
