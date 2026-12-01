@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, suggest, type Msg } from "@/chat/ask";
 import { createOrb } from "@/chat/orb";
+import { sentences } from "@/chat/speech";
+import { useMic } from "@/chat/useMic";
 import "./guide.css";
 
 const CHIPS_KEY = "lune-chips";
@@ -10,6 +12,7 @@ const CHIPS_KEY = "lune-chips";
 const SUGGESTIONS = ["Que s'est-il passé en 2012 ?", "Raconte-moi la salle 6", "Comment marche ce musée ?", "Une invention de 2046 ?"];
 const STATUS_TEXT = { idle: "Guide du musée · en ligne", thinking: "Lune réfléchit…", speaking: "Lune répond…" };
 type Status = keyof typeof STATUS_TEXT;
+const MIC_NOTE = { starting: "Autorisez le micro…", recording: "J'écoute… appuyez à nouveau pour terminer.", transcribing: "Transcription en cours…" };
 const THOUGHTS = ["Lune réfléchit", "Elle fouille ses souvenirs de 2046", "Elle consulte les archives du musée", "Elle rassemble ses idées"];
 
 // Waiting for the first word: bouncing moons and a line that changes while the model reasons.
@@ -48,6 +51,9 @@ export default function Guide() {
   const [draft, setDraft] = useState("");
   const [hello, setHello] = useState(false);
   const [chips, setChips] = useState(SUGGESTIONS);
+  const [reading, setReading] = useState<number | null>(null); // index of the answer being read aloud
+  // Holding the utterances also stops Chrome from garbage-collecting them before their end event.
+  const speechRef = useRef<SpeechSynthesisUtterance[]>([]);
   const turnRef = useRef(0);
   const orbRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -56,13 +62,29 @@ export default function Guide() {
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Dictated text lands in the box, so the visitor can correct it before sending.
+  const mic = useMic((text) => {
+    setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text).slice(0, 2000));
+    inputRef.current?.focus();
+  });
   // What the animation loop reads every frame, without re-rendering.
-  const live = useRef({ hover: false, boop: -1e9, status: "idle" as Status, hello: false });
+  const live = useRef({ hover: false, boop: -1e9, status: "idle" as Status, hello: false, reading: false });
 
   useEffect(() => {
     live.current.status = status;
     live.current.hello = hello;
-  }, [status, hello]);
+    live.current.reading = reading !== null;
+  }, [status, hello, reading]);
+
+  // The browser keeps talking after a reload unless told to stop.
+  useEffect(() => {
+    const hush = () => window.speechSynthesis?.cancel();
+    window.addEventListener("pagehide", hush);
+    return () => {
+      window.removeEventListener("pagehide", hush);
+      hush();
+    };
+  }, []);
 
   // The living orb: gaze follows the pointer, blinks, wanders when idle, leans toward a close cursor.
   useEffect(() => {
@@ -102,7 +124,7 @@ export default function Guide() {
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       const thinking = L.status === "thinking" ? 1 : 0;
-      const speaking = L.status === "speaking" ? 1 : 0;
+      const speaking = L.status === "speaking" || L.reading ? 1 : 0;
 
       let tx = 0;
       let ty = 0;
@@ -178,7 +200,37 @@ export default function Guide() {
     if (log) log.scrollTop = log.scrollHeight;
   }, [msgs]);
 
+  const stopReading = () => {
+    speechRef.current = [];
+    window.speechSynthesis?.cancel();
+    setReading(null);
+  };
+
+  const readAloud = (i: number, text: string) => {
+    stopReading();
+    if (reading === i) return;
+    mic.cancel(); // the mic would record Lune's own voice
+    const queue = sentences(text).map((s) => {
+      const u = new SpeechSynthesisUtterance(s);
+      u.lang = "fr-FR"; // shortcut: French voice even for other languages; detect the language if visitors use them
+      return u;
+    });
+    if (!queue.length) return;
+    speechRef.current = queue;
+    for (const u of queue) {
+      // Cancelled utterances report late; ignore any that no longer belong to the current reading.
+      u.onend = () => speechRef.current === queue && u === queue.at(-1) && stopReading();
+      u.onerror = () => speechRef.current === queue && stopReading();
+      window.speechSynthesis.speak(u);
+    }
+    setReading(i);
+  };
+
   const toggle = (next = !open) => {
+    if (!next) {
+      stopReading();
+      mic.cancel();
+    }
     setOpen(next);
     setHello(false);
     if (next) {
@@ -210,6 +262,8 @@ export default function Guide() {
   const send = async (text: string) => {
     const q = text.trim();
     if (!q || status !== "idle") return;
+    stopReading();
+    mic.cancel();
     const history: Msg[] = [...msgs, { role: "user", content: q }];
     setMsgs([...history, { role: "assistant", content: "" }]);
     setDraft("");
@@ -271,6 +325,8 @@ export default function Guide() {
 
   const reset = () => {
     abortRef.current?.abort();
+    stopReading();
+    mic.cancel();
     turnRef.current++;
     setMsgs([]);
     inputRef.current?.focus();
@@ -365,6 +421,14 @@ export default function Guide() {
                       {i === last && status === "speaking" && <span className="guide__caret" aria-hidden="true" />}
                     </p>
                   )}
+                  {m.content && !(i === last && busy) && "speechSynthesis" in window && (
+                    <button type="button" className="guide__listen" onClick={() => readAloud(i, m.content)}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        {reading === i ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7" />}
+                      </svg>
+                      {reading === i ? "Arrêter" : "Écouter"}
+                    </button>
+                  )}
                 </div>
               ),
             )
@@ -399,13 +463,29 @@ export default function Guide() {
                 }
               }}
             />
-            <button type="submit" className={`guide__send${busy ? " is-stop" : ""}`} aria-label={busy ? "Arrêter la réponse" : "Envoyer"} disabled={!busy && !draft.trim()}>
+            <button
+              type="button"
+              className={`guide__mic${mic.state === "recording" ? " is-recording" : ""}`}
+              aria-label={mic.state === "recording" ? "Arrêter l'enregistrement" : "Dicter une question"}
+              onClick={() => {
+                stopReading();
+                mic.toggle();
+              }}
+              disabled={mic.state === "starting" || mic.state === "transcribing"}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {mic.state === "recording" ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />}
+              </svg>
+            </button>
+            <button type="submit"className={`guide__send${busy ? " is-stop" : ""}`} aria-label={busy ? "Arrêter la réponse" : "Envoyer"} disabled={!busy && !draft.trim()}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 {busy ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M12 19V5M6 11l6-6 6 6" />}
               </svg>
             </button>
           </div>
-          <p className="guide__note">Lune peut se tromper : vérifiez les faits importants.</p>
+          <p className="guide__note" role="status">
+            {mic.state !== "idle" ? MIC_NOTE[mic.state] : mic.error || "Lune peut se tromper : vérifiez les faits importants. La voix dictée est envoyée à Groq."}
+          </p>
         </form>
       </section>
     </div>

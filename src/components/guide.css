@@ -445,6 +445,36 @@
     transform: translateY(10px) scale(0.97);
   }
 }
+.guide__listen {
+  grid-column: 2;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  margin-top: -0.3rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid rgba(233, 238, 247, 0.2);
+  border-radius: 999px;
+  background: none;
+  color: var(--dust);
+  font-family: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.guide__listen:hover {
+  border-color: var(--moon);
+  color: var(--moon);
+}
+.guide__listen svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .guide__caret {
   display: inline-block;
   width: 0.5em;
@@ -554,7 +584,45 @@
   opacity: 0.3;
   cursor: default;
 }
+.guide__mic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--dust);
+  cursor: pointer;
+}
+.guide__mic svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide__mic:hover:not(:disabled) {
+  background: rgba(233, 238, 247, 0.1);
+  color: var(--star);
+}
+.guide__mic.is-recording {
+  border-color: var(--moon);
+  color: var(--moon);
+  animation: lune-pulse 1.2s ease-in-out infinite;
+}
+.guide__mic.is-recording svg {
+  fill: currentColor;
+}
+.guide__mic:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 .guide__note {
+  min-height: 2lh; /* the text changes while recording; the mic button must not move under the finger */
   margin-top: 0.5rem;
   font-size: 0.78rem;
   text-align: center;
@@ -574,6 +642,7 @@
   .guide__msg,
   .guide__thinking,
   .guide__caret,
+  .guide__mic.is-recording,
   .guide__mini::before,
   .guide__mini::after,
   .guide__status::before {

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check": "node scripts/check-path.ts"
+    "check": "node scripts/check-path.ts && node scripts/check-speech.ts && node scripts/check-transcribe.ts && node scripts/check-limit.ts"
   },
   "dependencies": {
     "gsap": "^3.15.1",
