@@ -739,6 +739,8 @@ p {
   max-height: none;
   padding: clamp(1.25rem, 4vh, 2.5rem) clamp(1.25rem, 3vw, 2.5rem);
   overflow-y: auto;
+  overflow-x: hidden; /* the list slides in from the right; that must never show a horizontal scrollbar */
+  overscroll-behavior: contain;
   background: rgba(8, 13, 44, 0.9);
   backdrop-filter: blur(22px) saturate(1.2);
   border: 0;

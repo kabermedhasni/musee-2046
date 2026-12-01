@@ -314,7 +314,7 @@ export default function Museum() {
         </button>
       </nav>
 
-      <dialog ref={planRef} className="sheet" aria-labelledby="plan-titre" onClick={lightDismiss}>
+      <dialog ref={planRef} className="sheet" data-lenis-prevent aria-labelledby="plan-titre" onClick={lightDismiss}>
         <div className="sheet__head">
           <h2 id="plan-titre">Plan de la visite</h2>
           <button type="button" className="sheet__close" aria-label="Fermer le plan" onClick={() => planRef.current?.close()}>
@@ -334,7 +334,7 @@ export default function Museum() {
         </ol>
       </dialog>
 
-      <dialog ref={sourcesRef} className="sheet" aria-labelledby="sources-titre" onClick={lightDismiss}>
+      <dialog ref={sourcesRef} className="sheet" data-lenis-prevent aria-labelledby="sources-titre" onClick={lightDismiss}>
         <div className="sheet__head">
           <h2 id="sources-titre">Sources des cartels</h2>
           <button type="button" className="sheet__close" aria-label="Fermer les sources" onClick={() => sourcesRef.current?.close()}>
