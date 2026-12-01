@@ -13,6 +13,10 @@ export interface Engine {
   launch(): void;
   stage(): number;
   setCalm(on: boolean): void;
+  /** How far a fragile room's memory is repaired, 0..1; 1 snaps its sculpture back together. */
+  mend(stage: number, progress: number): void;
+  /** Rewrites the closing particle words. */
+  write(text: string): void;
   destroy(): void;
 }
 
@@ -54,7 +58,7 @@ function objectCSS(m: THREE.Matrix4) {
   return `matrix3d(${eps(e[0])},${eps(e[1])},${eps(e[2])},${eps(e[3])},${eps(-e[4])},${eps(-e[5])},${eps(-e[6])},${eps(-e[7])},${eps(e[8])},${eps(e[9])},${eps(e[10])},${eps(e[11])},${eps(e[12])},${eps(e[13])},${eps(e[14])},${eps(e[15])})`;
 }
 
-const idle: Engine = { goTo() {}, launch() {}, stage: () => 0, setCalm() {}, destroy() {} };
+const idle: Engine = { goTo() {}, launch() {}, stage: () => 0, setCalm() {}, mend() {}, write() {}, destroy() {} };
 
 export async function start(root: HTMLElement, family: string, startCalm: boolean, alive: () => boolean): Promise<Engine> {
   const html = document.documentElement;
@@ -121,6 +125,9 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
     };
   });
   const cards = plates.filter((p) => p.kind === "card");
+  // Rooms whose memory starts broken: 0 = scattered, 1 = whole.
+  const mends = new Map(plates.filter((p) => p.el.dataset.fragile !== undefined).map((p) => [p.stage, { v: 0 }]));
+  const brokenOf = (k: number) => 1 - (mends.get(k)?.v ?? 1);
 
   const lenis = new Lenis({ autoRaf: false, lerp: 0.075, wheelMultiplier: 0.9, smoothWheel: !calm, syncTouch: false });
 
@@ -245,7 +252,7 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
   );
   plates.forEach((p) => io.observe(p.el));
 
-  const state = { intro: 0, flash: 0 };
+  const state = { intro: 0, flash: 0, burst: 0 };
   let stage = 0;
   let speed = 0;
   let lastYear = -1;
@@ -372,7 +379,10 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
     speed += (vel.length() - speed) * 0.2;
 
     const tunnel = smooth(8.15, 8.75, stage) * (1 - smooth(9.55, 9.95, stage));
-    scene?.frame({ pose, time, vel, speed, tunnel, calm, flash: state.flash }, deltaMs);
+    const k = Math.floor(stage);
+    const f = stage - k;
+    const broken = brokenOf(k) * (1 - smooth(0.3, 1, f)) + brokenOf(k + 1) * smooth(0, 0.7, f) + state.burst;
+    scene?.frame({ pose, time, vel, speed, tunnel, calm, flash: state.flash, broken }, deltaMs);
 
     // Move the DOM world with the WebGL camera
     if (!calm) {
@@ -432,6 +442,21 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
       liftoff = gsap.delayedCall(flash.duration(), () => goTo(2, calm ? undefined : 7.5));
     },
     setCalm,
+    mend(at, progress) {
+      const m = mends.get(at);
+      if (!m) return;
+      const whole = progress >= 1;
+      gsap.to(m, { v: progress, duration: whole ? 1.6 : 0.6, ease: whole ? "elastic.out(1, 0.45)" : "power2.out", overwrite: true });
+      if (!whole) return;
+      gsap.timeline().to(state, { flash: 0.3, duration: 0.1, ease: "power2.in" }).to(state, { flash: 0, duration: 0.9, ease: "power2.out" });
+      // The plate swaps its gesture for its cartel and changes height: centre it again once React has drawn that.
+      const plate = plates.find((p) => p.stage === at && p.el.dataset.fragile !== undefined);
+      if (plate) requestAnimationFrame(() => place(plate));
+    },
+    write(text) {
+      scene?.write(text);
+      gsap.fromTo(state, { burst: 1.2 }, { burst: 0, duration: 2.4, ease: "power3.out" });
+    },
     stage: () => (calm ? calmTarget : stage),
     destroy() {
       gsap.ticker.remove(tick);
@@ -446,6 +471,7 @@ export async function start(root: HTMLElement, family: string, startCalm: boolea
         p.lines?.revert();
       });
       gsap.killTweensOf(state);
+      mends.forEach((m) => gsap.killTweensOf(m));
       liftoff?.kill();
       scene?.dispose();
     },

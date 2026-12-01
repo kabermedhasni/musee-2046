@@ -18,6 +18,16 @@ npm run build && npm start   # version de production (Vercel ou tout hébergeur 
 - **Les textes sont du vrai HTML placé dans le monde 3D** (même calcul que le `CSS3DRenderer` de three.js) : la caméra vole à travers eux. Ils restent nets, sélectionnables et lisibles par les lecteurs d'écran.
 - **Lenis + GSAP** : Lenis lisse le défilement natif, GSAP pilote une seule boucle d'animation pour le défilement, la caméra, les lettres et le rendu, sans aucune désynchronisation.
 - Le défilement est une timeline : `src/engine/path.ts` décrit chaque arrêt (position de caméra, focale, roulis, forme du nuage, année).
+- **Souvenirs à réparer** (`src/components/Repair.tsx`) : dans les salles 1 à 4, la sculpture arrive éclatée et le cartel a disparu. Le visiteur refait la découverte (couper l'ADN, trouver l'éclair radio, allumer les huit télescopes, déployer James-Webb dans l'ordre) et la sculpture se recolle.
+- **Le ciel des visiteurs** (`src/components/Sky.tsx`, `src/app/api/stars/route.ts`) : à la fin, le visiteur écrit une réussite qu'il espère pour 2046. Lune la modère et en écrit le cartel, les particules forment son titre, et elle devient une étoile partagée par tous. Une étoile pâlit si personne ne clique « Je m'en souviens ».
+
+### Le ciel partagé (Supabase)
+
+Sans configuration, le ciel vit en mémoire du serveur : il marche en local mais se vide au redémarrage, et n'est pas partagé sur Vercel. Pour le partager :
+
+1. Créez un projet Supabase et exécutez `supabase/stars.sql` dans son éditeur SQL.
+2. Ajoutez `SUPABASE_URL` et `SUPABASE_SECRET_KEY` (clé secrète, jamais la clé publique côté client) dans `.env` et chez l'hébergeur.
+3. Pour retirer une étoile, cochez `hidden` dans l'éditeur de table.
 
 | Fichier | Rôle |
 |---|---|

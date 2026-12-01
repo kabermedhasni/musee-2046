@@ -4,13 +4,13 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { buildShapes } from "./shapes";
+import { buildShapes, writeShape } from "./shapes";
 import type { Pose, ShapeName } from "./path";
 
 const STAR_BOX = 900;
 
 const cloudVert = /* glsl */ `
-uniform float uMorph, uTime, uSize, uPR, uScatter;
+uniform float uMorph, uTime, uSize, uPR, uScatter, uBroken;
 attribute vec3 aFrom, aTo;
 attribute vec4 aRand;
 varying float vMix, vAlpha;
@@ -18,6 +18,8 @@ void main() {
   vec3 p = mix(aFrom, aTo, uMorph);
   float burst = sin(3.14159 * uMorph);
   p += aRand.xyz * burst * uScatter * (0.35 + aRand.w);
+  // A fading memory: the sculpture drifts apart and flickers until the visitor repairs it.
+  p += aRand.xyz * uBroken * 15.0 * (0.4 + aRand.w) * (1.0 + 0.08 * sin(uTime * 2.3 + aRand.w * 70.0));
   p += aRand.xyz * sin(uTime * 0.7 + aRand.w * 40.0) * 0.12;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -26,7 +28,7 @@ void main() {
   vMix = fract(aRand.w * 7.31);
   float twinkle = 0.7 + 0.3 * sin(uTime * 1.6 + aRand.w * 60.0);
   // fade sprites that brush the lens so fly-throughs stay clean
-  vAlpha = smoothstep(1.5, 9.0, -mv.z) * twinkle * (1.0 + burst * 0.6);
+  vAlpha = smoothstep(1.5, 9.0, -mv.z) * twinkle * (1.0 + burst * 0.6) * (1.0 - uBroken * 0.45 * step(0.6, fract(aRand.w * 11.0 + uTime * 0.9)));
 }`;
 
 const cloudFrag = /* glsl */ `
@@ -165,6 +167,7 @@ export interface FrameInput {
   tunnel: number; // 0..1 how much the wormhole shows
   calm: boolean;
   flash: number;
+  broken: number; // 0..1 how far the current exhibit has come apart
 }
 
 export function createScene(canvas: HTMLCanvasElement, family: string) {
@@ -267,6 +270,7 @@ export function createScene(canvas: HTMLCanvasElement, family: string) {
     uSize: { value: small ? 1.6 : 2.2 },
     uPR: { value: 1 },
     uScatter: { value: 16 },
+    uBroken: { value: 0 },
     uColA: { value: new THREE.Color() },
     uColB: { value: new THREE.Color() },
     uColC: { value: new THREE.Color() },
@@ -350,6 +354,7 @@ export function createScene(canvas: HTMLCanvasElement, family: string) {
     cloud.position.copy(pose.anchor);
     cloud.rotation.set(pose.rot.x, pose.rot.y + Math.sin(time * 0.18) * pose.spin, pose.rot.z);
     cloudUniforms.uMorph.value = pose.morph;
+    cloudUniforms.uBroken.value = f.broken;
     cloudUniforms.uTime.value = time;
     cloudUniforms.uColA.value.copy(pose.colors[0]);
     cloudUniforms.uColB.value.copy(pose.colors[1]);
@@ -384,5 +389,10 @@ export function createScene(canvas: HTMLCanvasElement, family: string) {
     renderer.dispose();
   }
 
-  return { renderer, camera, resize, frame, dispose };
+  function write(text: string) {
+    shapes.words = writeShape(N, family, text);
+    pairA = ""; // reload the buffers next frame
+  }
+
+  return { renderer, camera, resize, frame, write, dispose };
 }

@@ -435,6 +435,15 @@ p {
   font-variant-numeric: tabular-nums;
   font-variation-settings: "opsz" 72;
 }
+.meter__mem {
+  margin-top: 0.35rem;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  color: var(--dust);
+  font-variant-numeric: tabular-nums;
+}
 
 .cue {
   position: fixed;

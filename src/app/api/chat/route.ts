@@ -1,6 +1,8 @@
+import { limiter } from "@/chat/limit";
 import { CARDS, INVENTIONS, ROOMS } from "@/content/visit";
 
 // Runs on the server only: the Groq key never reaches the browser.
+const limit = limiter(20, 120); // requests per minute: one visitor, everyone (a question costs two, with its follow-ups)
 const MODEL = "openai/gpt-oss-20b";
 const MAX_TURNS = 20;
 const MAX_CHARS = 2000;
@@ -15,7 +17,9 @@ ${ROOMS.map((r) => `- ${r.room} « ${r.name} » : ${r.title}. ${r.text} (${r.fac
 - Frise « Vingt ans de réussites » : ${CARDS.map((c) => `${c.year} ${c.title} (${c.text})`).join(" ")}
 - Salle 5 « Inventeurs du dimanche » (fiction) : ${INVENTIONS.map((i) => `${i.year} ${i.title} (${i.text})`).join(" ")}
 - Salle 6 « La Terre en 2046 » (fiction) : électricité de fusion sur le réseau, océans en partie restaurés, un anneau en orbite qui récupère les débris spatiaux.
-- Fin : « La suite s'écrit cette nuit ». Le visiteur peut ouvrir le « Plan de la visite » en haut à droite, ou activer le « Mode calme » pour lire sans animation.`;
+- Fin : « La suite s'écrit cette nuit ». Le visiteur peut ouvrir le « Plan de la visite » en haut à droite, ou activer le « Mode calme » pour lire sans animation.
+- Les souvenirs s'effacent : dans les salles 1 à 4, le visiteur répare le souvenir en refaisant la découverte (couper l'ADN au bon endroit, trouver l'éclair radio dans le bruit, allumer les huit télescopes, déployer James-Webb dans l'ordre). Le cartel revient alors.
+- À la fin, le visiteur écrit une réussite qu'il espère d'ici 2046 : tu en écris le cartel, ses mots apparaissent en particules, et elle devient une étoile dans « le ciel des visiteurs », partagé par tous. Une étoile pâlit si personne ne clique sur « Je m'en souviens ».`;
 
 const SUGGEST = `Propose 4 questions très courtes (6 mots maximum chacune) que je pourrais te poser ensuite, dans ma langue, qui prolongent notre conversation et font découvrir le musée.
 Une question par ligne, sans numéro, sans puce, sans guillemets, rien d'autre.`;
@@ -30,6 +34,8 @@ const valid = (m: unknown): m is Msg =>
   (m as Msg).content.length <= MAX_CHARS;
 
 export async function POST(req: Request) {
+  const refused = limit(req);
+  if (refused) return refused;
   const key = process.env.GROQ_API_KEY;
   if (!key) return new Response("GROQ_API_KEY manquante côté serveur.", { status: 500 });
 

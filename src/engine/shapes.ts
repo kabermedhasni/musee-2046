@@ -226,9 +226,9 @@ const earth: Gen = (n, put, r, g) => {
   }
 };
 
-function words(n: number, put: Put, r: () => number, g: () => number, family: string) {
+function words(n: number, put: Put, r: () => number, g: () => number, family: string, text: string) {
   const W = 1024;
-  const H = 320;
+  const H = 480; // room above the line for a second one; the words stay centred on H / 2 as before
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -236,8 +236,22 @@ function words(n: number, put: Put, r: () => number, g: () => number, family: st
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `800 250px ${family}`;
-  ctx.fillText("À vous", W / 2, H / 2 + 10);
+  // Largest size that fits; a long text breaks onto two lines at the space nearest its middle.
+  const fit = (lines: string[]) => {
+    ctx.font = `800 250px ${family}`;
+    const wide = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    return Math.min(250, (250 * W * 0.94) / wide, 288 / lines.length);
+  };
+  let lines = [text];
+  let size = fit(lines);
+  const cut = [...text.matchAll(/ /g)].map((m) => m.index).sort((a, b) => Math.abs(a - text.length / 2) - Math.abs(b - text.length / 2))[0];
+  if (size < 150 && cut !== undefined) {
+    const two = [text.slice(0, cut), text.slice(cut + 1)];
+    if (fit(two) > size) size = fit((lines = two));
+  }
+  ctx.font = `800 ${size}px ${family}`;
+  // The last line sits where a single one would; earlier lines stack upward, clear of the plate below.
+  lines.forEach((l, k) => ctx.fillText(l, W / 2, H / 2 + 10 + (k - (lines.length - 1)) * size));
   const data = ctx.getImageData(0, 0, W, H).data;
   const hits: number[] = [];
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (data[(y * W + x) * 4 + 3] > 128) hits.push(x, y);
@@ -252,21 +266,25 @@ function words(n: number, put: Put, r: () => number, g: () => number, family: st
   }
 }
 
+function make(n: number, name: string, fill: (put: Put, r: () => number, g: () => number) => void) {
+  const arr = new Float32Array(n * 3);
+  const r = rng([...name].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) + n);
+  const g = () => (r() + r() + r() + r() - 2) * 1.732; // cheap gaussian, sd ~1
+  fill((i, x, y, z) => {
+    arr[i * 3] = x;
+    arr[i * 3 + 1] = y;
+    arr[i * 3 + 2] = z;
+  }, r, g);
+  return arr;
+}
+
+/** The closing words, rewritten with a visitor's own. */
+export const writeShape = (n: number, family: string, text: string) => make(n, text, (put, r, g) => words(n, put, r, g, family, text));
+
 export function buildShapes(n: number, family: string): Record<ShapeName, Float32Array> {
   const gens: Record<Exclude<ShapeName, "words">, Gen> = { galaxy, orrery, helix, pulse, blackhole, mirror, river, light, gears, earth };
   const out = {} as Record<ShapeName, Float32Array>;
-  const make = (name: ShapeName, fill: (put: Put, r: () => number, g: () => number) => void) => {
-    const arr = new Float32Array(n * 3);
-    const r = rng([...name].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) + n);
-    const g = () => (r() + r() + r() + r() - 2) * 1.732; // cheap gaussian, sd ~1
-    fill((i, x, y, z) => {
-      arr[i * 3] = x;
-      arr[i * 3 + 1] = y;
-      arr[i * 3 + 2] = z;
-    }, r, g);
-    out[name] = arr;
-  };
-  for (const [name, gen] of Object.entries(gens)) make(name as ShapeName, (put, r, g) => gen(n, put, r, g));
-  make("words", (put, r, g) => words(n, put, r, g, family));
+  for (const [name, gen] of Object.entries(gens)) out[name as ShapeName] = make(n, name, (put, r, g) => gen(n, put, r, g));
+  out.words = make(n, "words", (put, r, g) => words(n, put, r, g, family, "À vous"));
   return out;
 }

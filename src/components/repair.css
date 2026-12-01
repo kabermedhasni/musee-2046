@@ -1,0 +1,211 @@
+/* A fragile room shows its repair gesture until mended, then its cartel. Without JavaScript, just the cartel. */
+.repair,
+.js .plate[data-mended="0"] .cartel {
+  display: none;
+}
+.js .plate[data-mended="0"] .repair {
+  display: block;
+}
+.js .plate[data-mended="1"] .cartel {
+  animation: restored 1.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes restored {
+  from {
+    filter: blur(10px);
+    letter-spacing: 0.3em;
+    opacity: 0;
+  }
+}
+
+.repair {
+  margin-top: 1.3rem;
+  padding-top: 1rem;
+  border-top: 1px dashed rgba(242, 212, 107, 0.45);
+}
+.repair__lead {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  color: var(--moon);
+}
+.repair__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--moon);
+  box-shadow: 0 0 0.8rem var(--moon);
+  animation: flicker 2.6s steps(1) infinite;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  37% {
+    opacity: 0.25;
+  }
+  41% {
+    opacity: 1;
+  }
+  73% {
+    opacity: 0.4;
+  }
+}
+.repair__ask {
+  display: block;
+  margin: 0.45rem 0 0.8rem;
+  font-size: 1rem;
+  color: rgba(233, 238, 247, 0.88);
+}
+.repair__code,
+.repair__dna {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+.repair__code {
+  color: var(--moon);
+}
+.repair__say {
+  min-height: 1.5em;
+  margin-top: 0.7rem;
+  font-style: italic;
+  font-size: 1rem;
+  color: var(--moon);
+}
+
+/* Shared look for every control: the museum's pills, smaller. */
+.repair__dna,
+.repair__scope-btn,
+.repair__step {
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(233, 238, 247, 0.3);
+  border-radius: 0.6rem;
+  background: rgba(6, 10, 36, 0.45);
+  color: var(--star);
+  font-size: 0.98rem;
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.3s, transform 0.15s;
+}
+.repair__dna:hover,
+.repair__scope-btn:hover,
+.repair__step:hover {
+  border-color: var(--moon);
+}
+.repair__dna:active,
+.repair__scope-btn:active,
+.repair__step:active {
+  transform: translateY(1px);
+}
+.repair__dna[aria-pressed="true"],
+.repair__scope-btn[aria-pressed="true"],
+.repair__step[aria-pressed="true"] {
+  background: var(--moon);
+  border-color: var(--moon);
+  color: var(--night);
+  box-shadow: 0 0 1.2rem rgba(242, 212, 107, 0.45);
+}
+
+.repair__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+.repair__dna[data-miss] {
+  border-color: #ff8a3d;
+  animation: miss 0.4s;
+}
+@keyframes miss {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.repair__scope {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 3.2rem;
+  padding: 0 0.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.repair__scope i {
+  flex: 1;
+  background: rgba(61, 107, 255, 0.75);
+  border-radius: 2px 2px 0 0;
+  transition: height 0.12s;
+}
+.repair__scope i[data-hot] {
+  background: var(--moon);
+  box-shadow: 0 0 1rem var(--moon);
+}
+.repair__range {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--moon);
+  cursor: pointer;
+}
+.repair__read {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  color: var(--dust);
+}
+
+.repair__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+.repair__scope-btn {
+  display: grid;
+  padding: 0.35rem 0.3rem;
+  line-height: 1.15;
+}
+.repair__scope-btn b {
+  font-family: var(--display);
+  font-size: 1.02rem;
+  letter-spacing: 0.03em;
+}
+.repair__scope-btn span {
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+.repair__steps {
+  display: grid;
+  gap: 0.45rem;
+}
+.repair__step {
+  text-align: left;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.02rem;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 760px) {
+  .repair__ask {
+    font-size: 0.95rem;
+  }
+  .repair__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repair__dot,
+  .repair__dna[data-miss],
+  .js .plate[data-mended="1"] .cartel {
+    animation: none;
+  }
+}

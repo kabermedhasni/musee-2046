@@ -1,0 +1,281 @@
+/* ---------- The wish, on the last plate ---------- */
+
+.wish {
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  margin: 1.8rem auto 0;
+  max-width: 36rem;
+}
+.wish__ask {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  color: var(--moon);
+}
+.wish__field {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+.wish__field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgba(233, 238, 247, 0.32);
+  border-radius: 999px;
+  background: rgba(6, 10, 36, 0.55);
+  color: var(--star);
+  font: inherit;
+  font-size: 1rem;
+}
+.wish__field input::placeholder {
+  color: var(--dust);
+  font-style: italic;
+}
+.wish__field input:focus-visible {
+  border-color: var(--moon);
+}
+.wish__field .pill:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.wish__say {
+  min-height: 1.5em;
+  font-style: italic;
+  font-size: 1rem;
+  color: var(--moon);
+}
+
+/* ---------- The sky, full screen ---------- */
+
+.sky {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(1.25rem, 4vh, 2.5rem) clamp(1.25rem, 3vw, 2.5rem);
+  border: 0;
+  overflow: hidden;
+  color: var(--star);
+  /* faint dust behind the visitors' stars, so even an empty sky has depth */
+  background:
+    radial-gradient(1px 1px at 12% 22%, rgba(233, 238, 247, 0.35), transparent),
+    radial-gradient(1px 1px at 67% 41%, rgba(233, 238, 247, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 38% 77%, rgba(233, 238, 247, 0.3), transparent),
+    radial-gradient(1px 1px at 86% 13%, rgba(233, 238, 247, 0.3), transparent),
+    radial-gradient(1px 1px at 51% 58%, rgba(242, 212, 107, 0.25), transparent) 0 0 / 240px 240px,
+    radial-gradient(ellipse at 50% 110%, rgba(61, 107, 255, 0.28), transparent 60%),
+    radial-gradient(ellipse at 20% 0%, rgba(23, 58, 168, 0.35), transparent 55%),
+    #040719;
+  background-size: 240px 240px, 310px 310px, 270px 270px, 190px 190px, 240px 240px, auto, auto, auto;
+  /* The museum dissolves into the sky and back: the sheet and its backdrop fade together. */
+  --fade: 0.8s;
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity var(--fade) ease, transform var(--fade) cubic-bezier(0.16, 1, 0.3, 1), overlay var(--fade) allow-discrete, display var(--fade) allow-discrete;
+}
+.sky[open] {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .sky[open] {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+.sky::backdrop {
+  background: #040719;
+  opacity: 0;
+  transition: opacity 0.8s ease, overlay 0.8s allow-discrete, display 0.8s allow-discrete;
+}
+.sky[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .sky[open]::backdrop {
+    opacity: 0;
+  }
+}
+.sky__head {
+  position: relative;
+  z-index: 2;
+  align-items: flex-start;
+}
+.sky__sub {
+  max-width: 34rem;
+  margin-top: 0.4rem;
+  font-style: italic;
+  font-size: 1rem;
+  color: var(--dust);
+}
+.sky__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-style: italic;
+  color: var(--dust);
+}
+
+.sky__field {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sky__field li {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  /* closing: every star goes out together, a little before the sky */
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+/* opening: the stars come out one after another, like dusk; a star lit later fades in on its own */
+.sky[open] .sky__field li {
+  opacity: 1;
+  transition: opacity 1.2s ease calc(min(var(--i), 40) * 30ms + 0.3s);
+}
+@starting-style {
+  .sky[open] .sky__field li {
+    opacity: 0;
+  }
+}
+/* A 44px target around a small glowing point; light fades with --b, size grows with --s. */
+.star {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.star::before {
+  content: "";
+  width: calc(6px + var(--s) * 1px);
+  height: calc(6px + var(--s) * 1px);
+  border-radius: 50%;
+  background: var(--star);
+  opacity: var(--b);
+  box-shadow: 0 0 calc(var(--b) * 18px) calc(var(--b) * 4px) rgba(233, 238, 247, 0.55);
+  animation: twinkle 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--s) * -0.4s);
+  transition: transform 0.3s;
+}
+.star[data-mine]::before {
+  background: var(--moon);
+  box-shadow: 0 0 calc(var(--b) * 22px) calc(var(--b) * 6px) rgba(242, 212, 107, 0.6);
+}
+.star:hover::before,
+.star:focus-visible::before,
+.star[aria-pressed="true"]::before {
+  transform: scale(1.6);
+}
+.star__name {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+  color: var(--star);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.star:hover .star__name,
+.star:focus-visible .star__name,
+.star[data-mine] .star__name,
+.star[aria-pressed="true"] .star__name {
+  opacity: 1;
+}
+@keyframes twinkle {
+  50% {
+    filter: brightness(0.6);
+  }
+}
+
+.sky__card {
+  position: absolute;
+  z-index: 2;
+  right: clamp(1rem, 3vw, 2.5rem);
+  bottom: clamp(1rem, 4vh, 2.5rem);
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.3rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgba(8, 13, 44, 0.88);
+  backdrop-filter: blur(16px);
+}
+.sky__eyebrow {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--moon);
+}
+.sky__card h3 {
+  margin: 0.3rem 0 0.5rem;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+.sky__card p {
+  font-size: 1rem;
+}
+.sky__hope {
+  margin-top: 0.6rem;
+  font-style: italic;
+  color: var(--dust);
+}
+.sky__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+.sky__actions .pill:disabled {
+  background: none;
+  color: var(--moon);
+  cursor: default;
+}
+.sky__count {
+  font-size: 0.92rem;
+  color: var(--dust);
+}
+
+@media (max-width: 760px) {
+  .wish__field {
+    flex-direction: column;
+  }
+  .sky__sub {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky,
+  .sky::backdrop,
+  .sky[open] .sky__field li,
+  .star::before {
+    transition: none;
+    animation: none;
+  }
+  .sky {
+    transform: none;
+  }
+}

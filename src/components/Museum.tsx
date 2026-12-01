@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Engine } from "@/engine/start";
 import { CARDS, INVENTIONS, ROOMS, SOURCES, STOPS } from "@/content/visit";
+import Repair, { FRAGILE } from "./Repair";
+import Sky from "./Sky";
 
 const FICTION = "Souvenir du futur, reconstitué de mémoire";
 
@@ -14,6 +16,7 @@ export default function Museum() {
   const sourcesRef = useRef<HTMLDialogElement>(null);
   const [here, setHere] = useState(0);
   const [calm, setCalm] = useState(false);
+  const [mended, setMended] = useState<number[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -77,6 +80,11 @@ export default function Museum() {
     document.startViewTransition(swap).ready.catch(() => {}); // an aborted animation still applies the switch
   };
 
+  const mend = (stage: number, progress: number) => {
+    engineRef.current?.mend(stage, progress);
+    if (progress >= 1) setMended((m) => (m.includes(stage) ? m : [...m, stage]));
+  };
+
   const cardStage = (i: number) => 7.28 + (i * 0.68) / (CARDS.length - 1);
 
   return (
@@ -138,7 +146,7 @@ export default function Museum() {
               d&apos;inventions, de découvertes et d&apos;aventures humaines.
             </p>
             <p className="wall wall--moon" data-rise>
-              Vos souvenirs du futur s&apos;effacent déjà. Visitez vite.
+              Vos souvenirs du futur s&apos;effacent déjà. Dans chaque salle, refaites la découverte pour sauver le souvenir.
             </p>
           </section>
 
@@ -151,6 +159,8 @@ export default function Museum() {
               data-ay={r.ay}
               data-ry={r.ry}
               data-aym="-0.12"
+              data-fragile={FRAGILE.includes(r.stage) ? "" : undefined}
+              data-mended={mended.includes(r.stage) ? "1" : "0"}
               aria-labelledby={`salle-${r.stage}`}
             >
               <p className="room" data-rise>
@@ -162,6 +172,7 @@ export default function Museum() {
               <p className="wall" data-rise>
                 {r.text}
               </p>
+              <Repair stage={r.stage} done={mended.includes(r.stage)} onMend={(p) => mend(r.stage, p)} />
               <dl className="cartel" data-rise>
                 {r.facts.map(([k, v]) => (
                   <div key={k}>
@@ -261,6 +272,7 @@ export default function Museum() {
               Vous voilà de retour en 2026, avec quelques souvenirs du futur. Chacune de ces réussites a commencé par une idée un peu folle, une équipe et beaucoup de nuits blanches. À vous de
               jouer.
             </p>
+            <Sky onLit={(title) => engineRef.current?.write(title)} />
             <div className="end__actions" data-rise>
               <button type="button" className="pill pill--moon" onClick={() => goTo(0)}>
                 Recommencer la visite
@@ -281,6 +293,9 @@ export default function Museum() {
       <div className="meter" aria-hidden="true">
         <span className="meter__year" data-hud="year">
           2026
+        </span>
+        <span className="meter__mem">
+          Souvenirs sauvés {mended.length}/{FRAGILE.length}
         </span>
       </div>
       <p className="cue" aria-hidden="true">
