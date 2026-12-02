@@ -152,8 +152,6 @@ void main() {
   vec2 off = c * uAberr * r * 2.0;
   vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
   col *= 1.0 - smoothstep(0.38, 0.95, r) * 0.55;
-  float g = fract(sin(dot(vUv * vec2(1789.0, 913.0) + fract(uTime) * 37.0, vec2(12.9898, 78.233))) * 43758.5453);
-  col += (g - 0.5) * 0.03;
   col = mix(col, vec3(1.0, 0.96, 0.86), uFlash);
   gl_FragColor = vec4(col, 1.0);
 }`,
