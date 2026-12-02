@@ -6,7 +6,7 @@ import { createOrb } from "@/chat/orb";
 import { sentences } from "@/chat/speech";
 import { bestVoice } from "@/audio/script";
 import { useMic } from "@/chat/useMic";
-import type { Lang } from "@/content/visit";
+import { placesOf, type Lang } from "@/content/visit";
 import "./guide.css";
 
 type Status = "idle" | "thinking" | "speaking";
@@ -15,6 +15,21 @@ const TEXT = {
     voice: "fr-FR",
     // First visit: these. Afterwards: the follow-ups Lune proposed last time, remembered in this browser.
     chips: ["Que s'est-il passé en 2012 ?", "Raconte-moi la salle 6", "Comment marche ce musée ?", "Une invention de 2046 ?"],
+    // Two questions about the part of the visit in view, ahead of the remembered ones. Keys are the plan's stops.
+    rooms: {
+      3: ["Comment Cas9 trouve-t-il sa cible ?", "Qui a découvert CRISPR ?"],
+      4: ["C'est quoi un sursaut radio rapide ?", "D'où viennent ces éclairs ?"],
+      5: ["Comment photographier un trou noir ?", "Pourquoi relier des télescopes ?"],
+      6: ["Pourquoi James-Webb voit-il si loin ?", "À quoi sert le pare-soleil ?"],
+      7: ["Quelle réussite a tout changé ?", "Raconte-moi les vaccins à ARN"],
+      9: ["Qu'est-ce qui est vrai, ou fictif ?", "Pourquoi un passage vers 2046 ?"],
+      10: ["Raconte-moi le frigo d'argile", "Ces inventions existeront-elles ?"],
+      11: ["Comment la Terre a-t-elle tenu bon ?", "C'est quoi l'anneau en orbite ?"],
+      12: ["Comment allumer mon étoile ?", "C'est quoi le ciel des visiteurs ?"],
+    } as Record<number, string[]>,
+    hint: ["Bloqué ? ", "Lune", " a un indice pour vous."],
+    hintAsk: "Un indice pour réparer ce souvenir ?",
+    goto: (name: string) => `Y aller : ${name}`,
     status: { idle: "Guide du musée · en ligne", thinking: "Lune réfléchit…", speaking: "Lune répond…" },
     mic: { starting: "Autorisez le micro…", recording: "J'écoute… appuyez à nouveau pour terminer.", transcribing: "Transcription en cours…" },
     thoughts: ["Lune réfléchit", "Elle fouille ses souvenirs de 2046", "Elle consulte les archives du musée", "Elle rassemble ses idées"],
@@ -39,6 +54,20 @@ const TEXT = {
   en: {
     voice: "en-GB",
     chips: ["What happened in 2012?", "Tell me about room 6", "How does this museum work?", "An invention from 2046?"],
+    rooms: {
+      3: ["How does Cas9 find its target?", "Who discovered CRISPR?"],
+      4: ["What is a fast radio burst?", "Where do these flashes come from?"],
+      5: ["How do you photograph a black hole?", "Why link telescopes together?"],
+      6: ["Why does Webb see so far?", "What is the sunshield for?"],
+      7: ["Which achievement changed everything?", "Tell me about mRNA vaccines"],
+      9: ["What is real, and what is fiction?", "Why a passage to 2046?"],
+      10: ["Tell me about the clay fridge", "Will these inventions exist?"],
+      11: ["How did the Earth hold on?", "What is the ring in orbit?"],
+      12: ["How do I light my star?", "What is the visitors' sky?"],
+    } as Record<number, string[]>,
+    hint: ["Stuck? ", "Lune", " has a hint for you."],
+    hintAsk: "A hint to repair this memory?",
+    goto: (name: string) => `Go to: ${name}`,
     status: { idle: "Museum guide · online", thinking: "Lune is thinking…", speaking: "Lune is answering…" },
     mic: { starting: "Allow the microphone…", recording: "Listening… tap again to finish.", transcribing: "Transcribing…" },
     thoughts: ["Lune is thinking", "She is searching her memories of 2046", "She is checking the museum archives", "She is gathering her thoughts"],
@@ -100,7 +129,9 @@ export default function Guide({ lang }: { lang: Lang }) {
   const [hello, setHello] = useState(false);
   // Quick questions belong to a language: switching mid-visit brings back that language's own (the conversation stays).
   const [saved, setSaved] = useState<{ lang: Lang; list: string[] } | null>(null);
-  const chips = saved?.lang === lang ? saved.list : t.chips;
+  const [room, setRoom] = useState<number | null>(null); // the stage in view, kept while flying to the next
+  const [hint, setHint] = useState(false); // a visitor stuck on a repair game: Lune offers help
+  const chips = [...new Set([...(t.rooms[Math.floor(room ?? -1)] ?? []), ...(saved?.lang === lang ? saved.list : t.chips)])].slice(0, 4);
   const [reading, setReading] = useState<number | null>(null); // index of the answer being read aloud
   // Holding the utterances also stops Chrome from garbage-collecting them before their end event.
   const speechRef = useRef<SpeechSynthesisUtterance[]>([]);
@@ -123,9 +154,30 @@ export default function Guide({ lang }: { lang: Lang }) {
 
   useEffect(() => {
     live.current.status = status;
-    live.current.hello = hello;
+    live.current.hello = hello || hint;
     live.current.reading = reading !== null;
-  }, [status, hello, reading]);
+  }, [status, hello, hint, reading]);
+
+  // The museum says which room is in view, and when a visitor is stuck on its repair game.
+  useEffect(() => {
+    const onRoom = (e: Event) => {
+      const stage = (e as CustomEvent<number | null>).detail;
+      if (stage !== null) setRoom(stage);
+    };
+    let hide = 0;
+    const onHint = () => {
+      setHint(true);
+      clearTimeout(hide);
+      hide = window.setTimeout(() => setHint(false), 14000);
+    };
+    window.addEventListener("museum-room", onRoom);
+    window.addEventListener("lune-hint", onHint);
+    return () => {
+      clearTimeout(hide);
+      window.removeEventListener("museum-room", onRoom);
+      window.removeEventListener("lune-hint", onHint);
+    };
+  }, []);
 
   // The browser keeps talking after a reload unless told to stop.
   useEffect(() => {
@@ -305,6 +357,7 @@ export default function Guide({ lang }: { lang: Lang }) {
     }
     setOpen(next);
     setHello(false);
+    setHint(false);
     window.dispatchEvent(new CustomEvent("lune-open", { detail: next })); // the museum's sound makes way
     if (next) {
       try {
@@ -371,7 +424,7 @@ export default function Guide({ lang }: { lang: Lang }) {
     });
     let failed = "";
     try {
-      for await (const chunk of ask(history, lang, ac.signal)) {
+      for await (const chunk of ask(history, lang, room, ac.signal)) {
         setStatus("speaking");
         full += chunk;
       }
@@ -389,7 +442,7 @@ export default function Guide({ lang }: { lang: Lang }) {
     }
     // Then fresh quick questions from this answer, for the welcome screen next time (ignored if a newer turn started).
     if (!full.trim() || failed || ac.signal.aborted) return;
-    const list = await suggest([...history, { role: "assistant", content: full }], lang);
+    const list = await suggest([...history, { role: "assistant", content: full }], lang, room);
     if (!list.length || turn !== turnRef.current) return;
     setSaved({ lang, list });
     try {
@@ -408,19 +461,38 @@ export default function Guide({ lang }: { lang: Lang }) {
 
   const busy = status !== "idle";
   const last = msgs.length - 1;
+  const fly = (e: React.MouseEvent<HTMLButtonElement>) => {
+    toggle(false);
+    window.dispatchEvent(new CustomEvent("lune-goto", { detail: Number(e.currentTarget.dataset.stage) }));
+  };
+  // A year the visitor asked about that the museum shows: a button flies there.
+  const placesAfter = (i: number) => {
+    const q = msgs[i - 1]?.role === "user" ? msgs[i - 1].content : "";
+    const years = [...new Set(q.match(/\b20[0-4]\d\b/g) ?? [])].map(Number);
+    const all = years.flatMap((y) => placesOf(y, lang));
+    return all.filter((p, k) => all.findIndex((x) => x.stage === p.stage) === k).slice(0, 3);
+  };
+
 
   return (
     <div className="guide">
-      <p className={`guide__hello${hello && !open ? " is-on" : ""}`} aria-hidden="true" onClick={() => toggle(true)}>
-        {t.hello[0]}
+      <p
+        className={`guide__hello${(hello || hint) && !open ? " is-on" : ""}${hint ? " guide__hello--hint" : ""}`}
+        aria-hidden="true"
+        onClick={() => {
+          toggle(true);
+          if (hint) send(t.hintAsk);
+        }}
+      >
+        {hint ? t.hint[0] : t.hello[0]}
         <strong>Lune</strong>
-        {t.hello[1]}
+        {hint ? t.hint[2] : t.hello[1]}
       </p>
 
       <button
         ref={orbRef}
         type="button"
-        className={`guide__orb${open ? " is-open" : ""}`}
+        className={`guide__orb${open ? " is-open" : ""}${hint && !open ? " is-calling" : ""}`}
         aria-label={t.orb[open ? 1 : 0]}
         aria-expanded={open}
         aria-controls="lune"
@@ -498,6 +570,15 @@ export default function Guide({ lang }: { lang: Lang }) {
                       {i === last && status === "speaking" && <span className="guide__caret" aria-hidden="true" />}
                     </p>
                   )}
+                  {!(i === last && busy) &&
+                    placesAfter(i).map((p) => (
+                      <button key={p.stage} type="button" className="guide__goto" data-stage={p.stage} onClick={fly}>
+                        {t.goto(p.name)}
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                      </button>
+                    ))}
                   {m.content && !(i === last && busy) && "speechSynthesis" in window && (
                     <button type="button" className="guide__listen" onClick={() => readAloud(i, m.content)}>
                       <svg viewBox="0 0 24 24" aria-hidden="true">

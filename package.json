@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "voice": "node --env-file=.env scripts/record-voice.ts",
-    "check": "node scripts/check-path.ts && node scripts/check-speech.ts && node scripts/check-transcribe.ts && node scripts/check-limit.ts && node scripts/check-narration.ts && node scripts/check-swipe.ts && node scripts/check-repair.ts"
+    "check": "node scripts/check-path.ts && node scripts/check-speech.ts && node scripts/check-transcribe.ts && node scripts/check-limit.ts && node scripts/check-narration.ts && node scripts/check-swipe.ts && node scripts/check-repair.ts && node scripts/check-places.ts"
   },
   "dependencies": {
     "gsap": "^3.15.1",

@@ -488,7 +488,7 @@ export async function start(
     glide = null;
     reach = null; // a jump crosses as many stops as it needs
     if (calm) {
-      const target = plates.find((p) => p.stage === stop && p.kind === "plate");
+      const target = plates.find((p) => Math.abs(p.stage - stop) < 1e-3 && p.kind !== "giga"); // a room, or a timeline card (its stage is rounded)
       if (target) lenis.scrollTo(target.el, { offset: -80, duration: 1.2 });
       return;
     }

@@ -247,3 +247,17 @@ export const visit = (lang: Lang) =>
   lang === "en"
     ? { ROOMS: ROOMS_EN, CARDS: CARDS_EN, INVENTIONS: INVENTIONS_EN, STOPS: STOPS_EN, SOURCES: SOURCES_EN }
     : { ROOMS, CARDS, INVENTIONS, STOPS, SOURCES };
+
+/** Where the timeline card i sits along the flight, between the "Vingt ans de réussites" stop (7) and the passage (9). */
+export const cardStage = (i: number) => 7.28 + (i * 0.68) / (CARDS.length - 1);
+
+/** The places in the visit that show a year: its rooms, its timeline cards, its inventions, the Earth of 2046. */
+export const placesOf = (year: number, lang: Lang) => {
+  const v = visit(lang);
+  return [
+    ...v.ROOMS.filter((r) => r.facts[0][1].includes(String(year))).map((r) => ({ stage: r.stage, name: r.title })),
+    ...v.CARDS.flatMap((c, i) => (c.year === year ? [{ stage: cardStage(i), name: c.title }] : [])),
+    ...v.INVENTIONS.filter((x) => x.year === year).map((x) => ({ stage: 10, name: x.title })),
+    ...v.STOPS.filter((x) => year === 2046 && x.stop === 11).map((x) => ({ stage: x.stop, name: x.name })),
+  ];
+};

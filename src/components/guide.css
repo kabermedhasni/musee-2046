@@ -132,6 +132,44 @@
   transition: opacity 0.4s, transform 0.7s var(--spring);
 }
 
+/* A visitor stuck on a repair game: Lune hops and sends out rings of moonlight until she is asked. */
+.guide__hello--hint {
+  border-color: var(--moon);
+}
+.guide__orb.is-calling .guide__scale {
+  animation: lune-call 1.8s var(--spring) infinite;
+}
+.guide__orb.is-calling .guide__scale::after {
+  border: 1.5px solid var(--moon);
+  animation: lune-ring 1.8s ease-out infinite;
+}
+@keyframes lune-call {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translateY(-12px) scale(1.06, 0.96);
+  }
+  30% {
+    transform: scale(0.95, 1.05);
+  }
+  42% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes lune-ring {
+  from {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
 /* ---------- Panel ---------- */
 
 .guide__panel {
@@ -462,6 +500,39 @@
   font-size: 0.85rem;
   cursor: pointer;
 }
+.guide__goto {
+  grid-column: 2;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  margin-top: -0.3rem;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--moon);
+  border-radius: 999px;
+  background: rgba(242, 212, 107, 0.12);
+  color: var(--moon);
+  font-family: var(--text);
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.guide__goto:hover {
+  background: var(--moon);
+  color: var(--night);
+}
+.guide__goto svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .guide__listen:hover {
   border-color: var(--moon);
   color: var(--moon);
@@ -645,7 +716,9 @@
   .guide__mic.is-recording,
   .guide__mini::before,
   .guide__mini::after,
-  .guide__status::before {
+  .guide__status::before,
+  .guide__orb.is-calling .guide__scale,
+  .guide__orb.is-calling .guide__scale::after {
     animation: none;
   }
 }
@@ -716,22 +789,27 @@ body:has(.guide__panel.is-open) .stepper {
 
 /* ---------- Phones ---------- */
 
-/* The panel takes the whole screen, sized to what the keyboard leaves visible (Guide.tsx sets --vv-*).
+/* The panel is the same floating card as on desktop, with a margin on all four sides, sized to what the keyboard leaves visible (Guide.tsx sets --vv-*).
    No glass blur here: blurring the live 3D scene behind a full-screen panel makes phones stutter. */
 @media (max-width: 760px) {
   .guide__panel {
-    top: var(--vv-top, 0px);
-    right: 0;
+    --gap: 0.6rem;
+    --gap-t: max(var(--gap), env(safe-area-inset-top));
+    top: calc(var(--vv-top, 0px) + var(--gap-t));
+    right: var(--gap);
     bottom: auto;
-    left: 0;
+    left: var(--gap);
     width: auto;
-    height: var(--vv-h, 100dvh);
-    border: 0;
-    border-radius: 0;
+    height: calc(var(--vv-h, 100dvh) - var(--gap-t) - var(--gap));
     background: linear-gradient(180deg, #0f1848, #060a24 45%);
     backdrop-filter: none;
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* The orb stays on top of the card's bottom-right corner (it closes the card); the box stops short of it. */
+  .guide__orb.is-open {
+    z-index: 31;
+  }
+  .guide__composer {
+    padding-right: calc(var(--gutter) + 3rem);
   }
   .guide__panel::before {
     display: none;

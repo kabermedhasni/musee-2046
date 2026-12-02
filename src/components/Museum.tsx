@@ -6,7 +6,7 @@ import { createMusic, type Music } from "@/audio/music";
 import { createNarrator, textOf, type Narrator } from "@/audio/narrator";
 import { script } from "@/audio/script";
 import type { Engine } from "@/engine/start";
-import { visit, type Lang } from "@/content/visit";
+import { cardStage, visit, type Lang } from "@/content/visit";
 import Repair, { FRAGILE } from "./Repair";
 import Sky from "./Sky";
 
@@ -161,9 +161,13 @@ export default function Museum({ lang, onLang }: { lang: Lang; onLang: (lang: La
       narrator.hush(lune);
       musicRef.current?.duck(speaking || lune);
     };
+    // Lune's "go to the room" buttons.
+    const onGoto = (e: Event) => engineRef.current?.goTo((e as CustomEvent<number>).detail);
     window.addEventListener("lune-open", onLune);
+    window.addEventListener("lune-goto", onGoto);
     return () => {
       window.removeEventListener("lune-open", onLune);
+      window.removeEventListener("lune-goto", onGoto);
       gestures.forEach((g) => window.removeEventListener(g, unlock, true));
       narrator.destroy();
       music.destroy();
@@ -187,7 +191,11 @@ export default function Museum({ lang, onLang }: { lang: Lang; onLang: (lang: La
           family,
           pref,
           () => alive,
-          (plate) => narratorRef.current?.show(plate),
+          (plate) => {
+            narratorRef.current?.show(plate);
+            // Lune suggests questions about the room in view (null while flying between them).
+            window.dispatchEvent(new CustomEvent("museum-room", { detail: plate ? Number(plate.dataset.stage) : null }));
+          },
         ),
       )
       .then((e) => {
@@ -264,8 +272,6 @@ export default function Museum({ lang, onLang }: { lang: Lang; onLang: (lang: La
       speak();
     }, 1800);
   };
-
-  const cardStage = (i: number) => 7.28 + (i * 0.68) / (CARDS.length - 1);
 
   return (
     <div ref={rootRef} className="museum">
