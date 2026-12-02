@@ -14,7 +14,7 @@ export const spoken = (text: string, lang = "fr") =>
   text
     .replace(/\s+/g, " ")
     .replace(/(\d) ?– ?(\d)/g, lang === "en" ? "$1 to $2" : "$1 à $2")
-    .replace(/\b[ACGT]{6}\b/g, (dna) => dna.split("").join(" "))
+    .replace(/\b[ACGTU]{6}\b/g, (dna) => dna.split("").join(" "))
     .replace(/ᵉ/g, "e")
     .trim();
 

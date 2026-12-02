@@ -142,6 +142,11 @@ export async function start(
   // Rooms whose memory starts broken: 0 = scattered, 1 = whole.
   const mends = new Map(plates.filter((p) => p.el.dataset.fragile !== undefined).map((p) => [p.stage, { v: 0 }]));
   const brokenOf = (k: number) => 1 - (mends.get(k)?.v ?? 1);
+  // A mended plate swaps its puzzle for its cartel and changes height: centre it again once the cartel shows.
+  // Only the cartel is watched, so feedback lines growing under the puzzle never shift it under the visitor's finger.
+  const resized = new ResizeObserver((entries) => entries.forEach((e) => plates.forEach((p) => p.el.contains(e.target) && place(p))));
+  const watchFragile = () => plates.forEach((p) => p.el.dataset.fragile !== undefined && p.el.querySelector(".cartel") && resized.observe(p.el.querySelector(".cartel")!));
+  watchFragile();
 
   // One swipe goes at most to the next room or titled section, so none is skipped; the next swipe leaves it at once.
   const stops = plates.filter((p) => p.kind !== "giga" && p.kind !== "card").map((p) => path.scrollOf(p.stage));
@@ -516,12 +521,10 @@ export async function start(
       const m = mends.get(at);
       if (!m) return;
       const whole = progress >= 1;
-      gsap.to(m, { v: progress, duration: whole ? 1.6 : 0.6, ease: whole ? "elastic.out(1, 0.45)" : "power2.out", overwrite: true });
+      // Slow and even, so the eye follows the grains flowing back into shape (the shader staggers them).
+      gsap.to(m, { v: progress, duration: whole ? 3.2 : 0.8, ease: whole ? "power2.inOut" : "power2.out", overwrite: true });
       if (!whole) return;
       gsap.timeline().to(state, { flash: 0.3, duration: 0.1, ease: "power2.in" }).to(state, { flash: 0, duration: 0.9, ease: "power2.out" });
-      // The plate swaps its gesture for its cartel and changes height: centre it again once React has drawn that.
-      const plate = plates.find((p) => p.stage === at && p.el.dataset.fragile !== undefined);
-      if (plate) requestAnimationFrame(() => place(plate));
     },
     write(text) {
       wrote = true;
@@ -536,6 +539,8 @@ export async function start(
       }
       plates = collect();
       cards = plates.filter((p) => p.kind === "card");
+      resized.disconnect();
+      watchFragile();
       plates.forEach((p) => io.observe(p.el));
       layout(true);
       updatePlates(calm ? calmTarget : stage);
@@ -546,6 +551,7 @@ export async function start(
       gsap.ticker.remove(tick);
       lenis.destroy();
       io.disconnect();
+      resized.disconnect();
       window.removeEventListener("resize", onResize);
       world.removeEventListener("scroll", onWorldScroll);
       window.removeEventListener("pointermove", onPointer);

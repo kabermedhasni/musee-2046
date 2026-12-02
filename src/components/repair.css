@@ -61,8 +61,7 @@
   font-size: 1rem;
   color: rgba(233, 238, 247, 0.88);
 }
-.repair__code,
-.repair__dna {
+.repair__code {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   letter-spacing: 0.12em;
 }
@@ -78,9 +77,8 @@
 }
 
 /* Shared look for every control: the museum's pills, smaller. */
-.repair__dna,
-.repair__scope-btn,
-.repair__step {
+.repair__btn,
+.repair__scope-btn {
   min-height: 44px;
   padding: 0.45rem 0.7rem;
   border: 1px solid rgba(233, 238, 247, 0.3);
@@ -91,60 +89,69 @@
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.3s, transform 0.15s;
 }
-.repair__dna:hover,
-.repair__scope-btn:hover,
-.repair__step:hover {
+.repair__btn:hover,
+.repair__scope-btn:hover {
   border-color: var(--moon);
 }
-.repair__dna:active,
-.repair__scope-btn:active,
-.repair__step:active {
+.repair__btn:active,
+.repair__scope-btn:active {
   transform: translateY(1px);
 }
-.repair__dna[aria-pressed="true"],
-.repair__scope-btn[aria-pressed="true"],
-.repair__step[aria-pressed="true"] {
+.repair__btn[aria-pressed="true"],
+.repair__scope-btn[aria-pressed="true"] {
   background: var(--moon);
   border-color: var(--moon);
   color: var(--night);
   box-shadow: 0 0 1.2rem rgba(242, 212, 107, 0.45);
 }
 
-.repair__row {
+/* Salle 1: the DNA strand, the guide RNA beneath it, the three letters Cas9 checks after it. */
+.repair__helix {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.45rem;
+  grid-template-columns: repeat(var(--n), 1fr);
+  row-gap: 0.25rem;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: clamp(0.62rem, 2.6vw, 0.9rem);
+  text-align: center;
+  user-select: none;
 }
-.repair__dna[data-miss] {
-  border-color: #ff8a3d;
-  animation: miss 0.4s;
+.repair__base {
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+  color: rgba(233, 238, 247, 0.55);
+  cursor: pointer;
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
 }
-@keyframes miss {
-  25% {
-    transform: translateX(-5px);
-  }
-  75% {
-    transform: translateX(5px);
-  }
+.repair__base[data-win] {
+  color: var(--star);
+  background: rgba(61, 107, 255, 0.28);
+}
+.repair__base[data-pam] {
+  border-bottom: 2px dashed var(--dust);
+}
+.repair__base--rna {
+  color: var(--moon);
+  background: rgba(242, 212, 107, 0.14);
+  border-radius: 0 0 0.3rem 0.3rem;
+  cursor: default;
+  transition: grid-column 0s;
+}
+.repair__base--rna[data-ok="true"] {
+  border-bottom-color: #6be3a4;
+}
+.repair__base--rna[data-ok="false"] {
+  border-bottom-color: #ff8a3d;
+  color: #ff8a3d;
 }
 
-.repair__scope {
+.repair__bar {
   display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 3.2rem;
-  padding: 0 0.2rem;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.4rem;
 }
-.repair__scope i {
+.repair__bar .repair__range {
   flex: 1;
-  background: rgba(61, 107, 255, 0.75);
-  border-radius: 2px 2px 0 0;
-  transition: height 0.12s;
-}
-.repair__scope i[data-hot] {
-  background: var(--moon);
-  box-shadow: 0 0 1rem var(--moon);
 }
 .repair__range {
   width: 100%;
@@ -153,12 +160,92 @@
   accent-color: var(--moon);
   cursor: pointer;
 }
-.repair__read {
+.repair__value,
+.repair__label {
   font-family: var(--display);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   letter-spacing: 0.04em;
   color: var(--dust);
+  white-space: nowrap;
+}
+.repair__label {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+/* Salle 2: the waterfall of the 2001 recording, and the summed signal under it. */
+.repair__waterfall {
+  position: relative;
+  padding-left: 2.6rem;
+}
+.repair__waterfall canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-bottom: 1px solid var(--line);
+}
+.repair__axis {
+  position: absolute;
+  left: 0;
+  font-size: 0.72rem;
+  color: var(--dust);
+}
+.repair__axis--hi {
+  top: 0;
+}
+.repair__axis--lo {
+  top: 58%;
+}
+.repair__axis--t {
+  left: auto;
+  right: 0;
+  bottom: -1.2rem;
+}
+
+/* Salle 3: the Earth with its lit telescopes and their baselines, beside the image they make. */
+.repair__eht {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.repair__map {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: rgba(6, 10, 36, 0.45);
+}
+.repair__map polygon {
+  fill: rgba(233, 238, 247, 0.1);
+}
+.repair__map line {
+  stroke: rgba(233, 238, 247, 0.12);
+  stroke-width: 1;
+}
+.repair__map line[data-equator] {
+  stroke: rgba(233, 238, 247, 0.25);
+}
+.repair__map .repair__baseline {
+  stroke: var(--moon);
+  stroke-width: 1.6;
+  opacity: 0.8;
+}
+.repair__map circle {
+  fill: rgba(233, 238, 247, 0.4);
+  transition: r 0.25s;
+}
+.repair__map circle[data-on] {
+  fill: var(--moon);
+}
+.repair__map circle[data-blind] {
+  fill: #ff8a3d;
+}
+.repair__bh {
+  width: 100%;
+  transition: filter 0.6s, opacity 0.6s;
 }
 
 .repair__grid {
@@ -181,30 +268,111 @@
   opacity: 0.8;
 }
 
-.repair__steps {
-  display: grid;
-  gap: 0.45rem;
+/* Salle 4: Webb in profile, its five sunshield layers, and the tension meter. */
+.repair__webb {
+  display: block;
+  width: 100%;
+  max-height: 10rem;
 }
-.repair__step {
-  text-align: left;
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 1.02rem;
-  letter-spacing: 0.02em;
+.repair__layer {
+  fill: rgba(233, 238, 247, 0.05);
+  stroke: rgba(233, 238, 247, 0.35);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flap 1.8s ease-in-out infinite;
+}
+.repair__layer[data-now] {
+  stroke: var(--star);
+  animation-duration: 0.25s;
+}
+.repair__layer[data-taut] {
+  fill: rgba(184, 196, 230, 0.22);
+  stroke: #c9d4f2;
+  stroke-dasharray: none;
+  animation: none;
+}
+@keyframes flap {
+  50% {
+    transform: skewX(-6deg) scaleY(0.85);
+  }
+}
+.repair__tower,
+.repair__strut {
+  stroke: rgba(233, 238, 247, 0.6);
+  stroke-width: 2;
+}
+.repair__mirror polygon {
+  fill: #d9a93a;
+  stroke: var(--moon);
+  stroke-width: 0.8;
+}
+.repair__wing {
+  transform-box: fill-box;
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.5s;
+}
+.repair__wing--l {
+  transform-origin: right center;
+  transform: scaleX(0.1);
+}
+.repair__wing--r {
+  transform-origin: left center;
+  transform: scaleX(0.1);
+}
+.repair__strut {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  transform: rotate(80deg);
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.repair__webb[data-open] .repair__wing,
+.repair__webb[data-open] .repair__strut {
+  transform: none;
+}
+.repair__meter {
+  position: relative;
+  height: 0.9rem;
+  margin-top: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: rgba(6, 10, 36, 0.55);
+}
+.repair__meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+.repair__zone {
+  background: rgba(242, 212, 107, 0.35);
+  border-inline: 1px solid var(--moon);
+}
+.repair__fill {
+  background: linear-gradient(90deg, rgba(61, 107, 255, 0.6), var(--star));
+}
+.repair__btn--hold {
+  flex: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.repair__btn:disabled {
+  cursor: default;
 }
 
 @media (max-width: 760px) {
   .repair__ask {
     font-size: 0.95rem;
   }
-  .repair__grid {
-    grid-template-columns: repeat(2, 1fr);
+  .repair__scope-btn span {
+    font-size: 0.68rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .repair__dot,
-  .repair__dna[data-miss],
+  .repair__layer,
   .js .plate[data-mended="1"] .cartel {
     animation: none;
   }

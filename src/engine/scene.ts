@@ -19,7 +19,13 @@ void main() {
   float burst = sin(3.14159 * uMorph);
   p += aRand.xyz * burst * uScatter * (0.35 + aRand.w);
   // A fading memory: the sculpture drifts apart and flickers until the visitor repairs it.
-  p += aRand.xyz * uBroken * 15.0 * (0.4 + aRand.w) * (1.0 + 0.08 * sin(uTime * 2.3 + aRand.w * 70.0));
+  // Each grain comes home at its own moment and spirals in, so a repair flows into shape instead of snapping.
+  float lag = fract(aRand.w * 5.17) * 0.55;
+  float b = smoothstep(lag, lag + 0.45, uBroken);
+  vec3 off = aRand.xyz * 15.0 * (0.4 + aRand.w) * (1.0 + 0.08 * sin(uTime * 2.3 + aRand.w * 70.0));
+  float twist = b * 2.6;
+  off.xz = mat2(cos(twist), sin(twist), -sin(twist), cos(twist)) * off.xz;
+  p += off * b;
   p += aRand.xyz * sin(uTime * 0.7 + aRand.w * 40.0) * 0.12;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -28,7 +34,7 @@ void main() {
   vMix = fract(aRand.w * 7.31);
   float twinkle = 0.7 + 0.3 * sin(uTime * 1.6 + aRand.w * 60.0);
   // fade sprites that brush the lens so fly-throughs stay clean
-  vAlpha = smoothstep(1.5, 9.0, -mv.z) * twinkle * (1.0 + burst * 0.6) * (1.0 - uBroken * 0.45 * step(0.6, fract(aRand.w * 11.0 + uTime * 0.9)));
+  vAlpha = smoothstep(1.5, 9.0, -mv.z) * twinkle * (1.0 + burst * 0.6) * (1.0 - b * 0.45 * step(0.6, fract(aRand.w * 11.0 + uTime * 0.9)));
 }`;
 
 const cloudFrag = /* glsl */ `

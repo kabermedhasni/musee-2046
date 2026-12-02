@@ -250,13 +250,19 @@ export default function Museum({ lang, onLang }: { lang: Lang; onLang: (lang: La
 
   const mend = (stage: number, progress: number, say?: string) => {
     engineRef.current?.mend(stage, progress);
-    if (progress >= 1) setMended((m) => (m.includes(stage) ? m : [...m, stage]));
-    if (!say) return;
     // Once mended, the restored cartel is read after the answer.
-    narratorRef.current?.say(() => {
-      const cartel = rootRef.current?.querySelector(`[aria-labelledby="salle-${stage}"] .cartel`);
-      return [script([say], lang), ...(progress >= 1 && cartel ? textOf(cartel) : [])];
-    });
+    const speak = () =>
+      say &&
+      narratorRef.current?.say(() => {
+        const cartel = rootRef.current?.querySelector(`[aria-labelledby="salle-${stage}"] .cartel`);
+        return [script([say], lang), ...(progress >= 1 && cartel ? textOf(cartel) : [])];
+      });
+    if (progress < 1) return speak();
+    // The solved puzzle stays in view while the sculpture reforms, then gives way to the cartel.
+    setTimeout(() => {
+      setMended((m) => (m.includes(stage) ? m : [...m, stage]));
+      speak();
+    }, 1800);
   };
 
   const cardStage = (i: number) => 7.28 + (i * 0.68) / (CARDS.length - 1);
