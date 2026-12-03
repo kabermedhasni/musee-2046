@@ -10,6 +10,8 @@ npm run dev      # http://localhost:3000
 npm run build && npm start   # version de production (Vercel ou tout hébergeur Node)
 ```
 
+La version de production installe un service worker (mode hors ligne) : avant de revenir à `npm run dev` sur le même port, videz les données du site (DevTools → Application → Clear site data), sinon le navigateur sert l'ancienne version en cache.
+
 ## Comment c'est construit
 
 - **Next.js 16**. Plus d'export statique : la route `src/app/api/chat/route.ts` tourne côté serveur pour garder secrète la clé Groq (`GROQ_API_KEY` dans `.env`, à recopier dans les variables d'environnement de l'hébergeur).
@@ -38,6 +40,17 @@ Sans configuration, le ciel vit en mémoire du serveur : il marche en local mais
 | `src/engine/shapes.ts` | Les formes que prend le nuage de particules |
 | `src/engine/scene.ts` | La scène three.js et ses shaders |
 | `src/engine/start.ts` | La boucle : défilement, caméra, plaques 3D, interface |
+
+## Hors ligne et réseau faible (défi Getlink)
+
+Le musée reste utile quand le réseau disparaît, et le dit clairement.
+
+- **Service worker** (`public/sw.js`, production seulement) : à la première visite en ligne, il garde les pages `/` et `/en`, les scripts (y compris le moteur 3D chargé à la demande), les polices et les enregistrements du narrateur déjà écoutés. Les visites suivantes s'ouvrent depuis le cache et se mettent à jour en arrière-plan.
+- **Trois états réseau** (`src/net.ts`) : `navigator.onLine` ne suffit pas, le musée interroge le serveur toutes les 10 s. Pas de réponse : **hors ligne** ; réponse lente : **réseau faible**. Un bandeau (`src/components/Offline.tsx`, FR/EN, `role="status"`) explique ce qui marche encore, puis annonce le retour en ligne.
+- **Lune hors ligne** (`src/chat/offline.ts`) : sans réseau, elle répond avec les textes du musée déjà sur l'appareil (une année, une salle, ou les mots de la question), avec ses boutons « Y aller », et le signale. Son statut passe à « hors ligne, archives seulement » et la dictée est désactivée.
+- **Le ciel des visiteurs** : le dernier ciel vu reste affiché hors ligne ; un souhait écrit sans réseau est gardé sur l'appareil, puis envoyé et allumé dès le retour du réseau.
+
+**Lien avec le défi Getlink.** La carte 2022 de la frise (ElecLink, l'électricité qui traverse le tunnel sous la Manche) ouvre [le compagnon de traversée](https://getlink-eurotunnel-eight.vercel.app) ([dépôt](https://github.com/bedy180/Getlink-Eurotunnel)), qui renvoie au musée à l'arrivée.
 
 ## Accessibilité
 

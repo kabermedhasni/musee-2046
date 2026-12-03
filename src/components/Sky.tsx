@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import type { Star } from "@/app/api/stars/route";
 import type { Lang } from "@/content/visit";
+import { useNet } from "@/net";
 import "./sky.css";
 
 const TEXT = {
@@ -15,6 +16,7 @@ const TEXT = {
     lit: (title: string) => `Votre étoile « ${title} » est allumée. Retrouvez-la dans le ciel des visiteurs.`,
     // The server's own message is French: shown as is.
     failed: (status: number, message: string) => message || "Le ciel est voilé, réessayez.",
+    queued: "Hors ligne : votre souhait est gardé sur cet appareil. Lune rédigera son cartel et l'allumera dès le retour du réseau.",
     see: "Voir le ciel des visiteurs",
     title: "Le ciel des visiteurs",
     sub: "Chaque étoile est une réussite espérée par un visiteur. Elle pâlit si personne ne s'en souvient.",
@@ -42,6 +44,7 @@ const TEXT = {
           : status === 429
             ? "Too many requests at once. Try again in a moment."
             : "The sky is clouded over, try again.",
+    queued: "Offline: your wish is kept on this device. Lune will write its label and light it as soon as the signal returns.",
     see: "See the visitors' sky",
     title: "The visitors' sky",
     sub: "Each star is an achievement a visitor hopes for. It fades if nobody remembers it.",
@@ -68,6 +71,8 @@ class Refused extends Error {
 
 const MINE = "musee-mes-etoiles";
 const KEPT = "musee-souvenirs";
+const SKY = "musee-ciel"; // the last sky seen, shown again offline
+const PENDING = "musee-souhait-en-attente"; // a wish written offline, sent when the network returns
 const HALF_LIFE_H = 6; // a star nobody remembers loses half its light every six hours
 
 const read = (k: string): string[] => {
@@ -118,7 +123,17 @@ export default function Sky({ lang, onLit }: { lang: Lang; onLit: (title: string
         .then((res) => (res.ok ? res.json() : null))
         .catch(() => null)
         .then((list: Star[] | null) => {
-          if (list) setStars(list);
+          if (list) {
+            setStars(list);
+            try {
+              localStorage.setItem(SKY, JSON.stringify(list));
+            } catch {}
+          } else {
+            try {
+              const old: unknown = JSON.parse(localStorage.getItem(SKY) ?? "null");
+              if (Array.isArray(old)) setStars((s) => (s.length ? s : (old as Star[])));
+            } catch {}
+          }
           setNow(Date.now());
         }),
     [],
@@ -135,9 +150,12 @@ export default function Sky({ lang, onLit }: { lang: Lang; onLit: (title: string
     return () => clearInterval(id);
   }, [open, load]);
 
-  const light = async (e: React.FormEvent) => {
+  const light = (e: React.FormEvent) => {
     e.preventDefault();
-    const text = hope.trim();
+    post(hope.trim());
+  };
+
+  const post = async (text: string) => {
     if (text.length < 3 || busy) return;
     setBusy(true);
     setSay(t.writing);
@@ -154,12 +172,36 @@ export default function Sky({ lang, onLit }: { lang: Lang; onLit: (title: string
       setHope("");
       onLit(star.title);
       setSay(t.lit(star.title));
+      try {
+        localStorage.removeItem(PENDING);
+      } catch {}
     } catch (err) {
-      setSay(t.failed(err instanceof Refused ? err.status : 0, err instanceof Refused ? err.message : ""));
+      if (err instanceof TypeError) {
+        // No network: keep the wish and light it later rather than losing what the visitor wrote.
+        try {
+          localStorage.setItem(PENDING, text);
+        } catch {}
+        setHope("");
+        setSay(t.queued);
+      } else {
+        setSay(t.failed(err instanceof Refused ? err.status : 0, err instanceof Refused ? err.message : ""));
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  // Back online with a wish kept from earlier: light it now.
+  const net = useNet();
+  useEffect(() => {
+    if (net !== "online") return;
+    let pending: string | null = null;
+    try {
+      pending = localStorage.getItem(PENDING);
+    } catch {}
+    if (pending) post(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [net]);
 
   const remember = async (star: Star) => {
     if (kept.includes(star.id)) return;

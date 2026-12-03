@@ -302,9 +302,20 @@ p {
   line-height: 1;
   margin: 0.6rem 0 0.5rem;
 }
-.plate--card p:last-child {
+.plate--card p[data-lines] {
   font-size: 1.02rem;
   color: rgba(233, 238, 247, 0.9);
+}
+.card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 44px;
+  margin-top: 0.4rem;
+  font-weight: 700;
+  color: var(--moon);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 .plate--end {
@@ -884,4 +895,45 @@ p {
   .sheet__list li {
     transition: none !important;
   }
+}
+
+/* ---------- Network state: one line under the HUD, only when something changed ---------- */
+
+.net {
+  position: fixed;
+  top: calc(var(--gutter) + 3.4rem);
+  left: 50%;
+  z-index: 15;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  width: min(40rem, calc(100vw - 2 * var(--gutter)));
+  margin: 0;
+  padding: 0.75rem 1rem;
+  transform: translateX(-50%);
+  font-family: var(--text);
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--star);
+  background: rgba(6, 10, 36, 0.92);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--moon);
+  border-radius: 4px;
+}
+.net[hidden] {
+  display: none;
+}
+.net__dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: 0.4em;
+  border-radius: 50%;
+  background: #5fd38a;
+}
+.net[data-net="degraded"] .net__dot {
+  background: var(--moon);
+}
+.net[data-net="offline"] .net__dot {
+  background: #ff7a6b;
 }

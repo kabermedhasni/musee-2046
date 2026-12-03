@@ -82,7 +82,12 @@ export interface Card {
   year: number;
   title: string;
   text: string;
+  /** Opens the team's Getlink crossing companion: the tunnel, lived from the inside. */
+  link?: string;
 }
+
+/** The crossing companion built the same night for the Getlink challenge. */
+export const CROSSING_URL = "https://getlink-eurotunnel-eight.vercel.app";
 
 export const CARDS: Card[] = [
   { year: 2008, title: "Le LHC démarre", text: "Près de Genève, le plus grand accélérateur de particules du monde fait circuler ses premiers faisceaux." },
@@ -94,6 +99,7 @@ export const CARDS: Card[] = [
   { year: 2015, title: "Une fusée revient se poser", text: "Pour la première fois, le premier étage d'une fusée orbitale revient se poser debout, prêt à revoler." },
   { year: 2020, title: "AlphaFold", text: "Une IA prédit la forme des protéines presque aussi bien que l'expérience, un problème ouvert depuis cinquante ans." },
   { year: 2020, title: "Les vaccins à ARN messager", text: "Fruit de trente ans de recherches de Katalin Karikó et Drew Weissman, ils sont prêts en moins d'un an contre la Covid-19." },
+  { year: 2022, title: "Le tunnel sous la Manche transporte l'électricité", text: "Depuis mai 2022, un câble de 1 000 mégawatts posé dans le tunnel relie les réseaux électriques britannique et français.", link: "Traverser le tunnel" },
   { year: 2022, title: "DART dévie un astéroïde", text: "La NASA percute volontairement Dimorphos et raccourcit son orbite : une première pour la défense planétaire." },
   { year: 2022, title: "L'ignition de la fusion", text: "En Californie, une réaction de fusion produit plus d'énergie que les lasers ne lui en ont apporté." },
   { year: 2023, title: "La couche d'ozone guérit", text: "Grâce au protocole de Montréal, l'ONU annonce son rétablissement d'ici quelques décennies." },
@@ -132,6 +138,7 @@ export const SOURCES: [string, string][] = [
   ["Falcon 9", "https://fr.wikipedia.org/wiki/Falcon_9"],
   ["AlphaFold", "https://fr.wikipedia.org/wiki/AlphaFold"],
   ["Vaccin à ARN", "https://fr.wikipedia.org/wiki/Vaccin_%C3%A0_ARN"],
+  ["ElecLink, l'interconnexion du tunnel sous la Manche", "https://en.wikipedia.org/wiki/ElecLink"],
   ["Double Asteroid Redirection Test", "https://fr.wikipedia.org/wiki/Double_Asteroid_Redirection_Test"],
   ["National Ignition Facility", "https://fr.wikipedia.org/wiki/National_Ignition_Facility"],
   ["Couche d'ozone", "https://fr.wikipedia.org/wiki/Couche_d%27ozone"],
@@ -198,6 +205,7 @@ const CARDS_EN: Card[] = [
   { year: 2015, title: "A rocket lands back", text: "For the first time, the first stage of an orbital rocket comes back and lands upright, ready to fly again." },
   { year: 2020, title: "AlphaFold", text: "An AI predicts the shape of proteins almost as well as experiments do, a problem open for fifty years." },
   { year: 2020, title: "mRNA vaccines", text: "The fruit of thirty years of research by Katalin Karikó and Drew Weissman, they are ready against Covid-19 in under a year." },
+  { year: 2022, title: "The Channel Tunnel carries power too", text: "Since May 2022, a 1,000-megawatt cable laid inside the tunnel has linked the British and French power grids.", link: "Cross the tunnel" },
   { year: 2022, title: "DART nudges an asteroid", text: "NASA deliberately crashes into Dimorphos and shortens its orbit: a first for planetary defence." },
   { year: 2022, title: "Fusion ignition", text: "In California, a fusion reaction releases more energy than the lasers put into it." },
   { year: 2023, title: "The ozone layer heals", text: "Thanks to the Montreal Protocol, the UN announces its recovery within a few decades." },
@@ -236,6 +244,7 @@ const SOURCES_EN: [string, string][] = [
   ["Falcon 9", "https://en.wikipedia.org/wiki/Falcon_9"],
   ["AlphaFold", "https://en.wikipedia.org/wiki/AlphaFold"],
   ["mRNA vaccine", "https://en.wikipedia.org/wiki/MRNA_vaccine"],
+  ["ElecLink, the Channel Tunnel interconnector", "https://en.wikipedia.org/wiki/ElecLink"],
   ["Double Asteroid Redirection Test", "https://en.wikipedia.org/wiki/Double_Asteroid_Redirection_Test"],
   ["National Ignition Facility", "https://en.wikipedia.org/wiki/National_Ignition_Facility"],
   ["Ozone layer", "https://en.wikipedia.org/wiki/Ozone_layer"],

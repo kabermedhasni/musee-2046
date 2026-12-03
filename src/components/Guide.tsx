@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ask, suggest, type Msg } from "@/chat/ask";
+import { offlineAnswer } from "@/chat/offline";
+import { recheck, useNet } from "@/net";
 import { createOrb } from "@/chat/orb";
 import { sentences } from "@/chat/speech";
 import { bestVoice } from "@/audio/script";
@@ -30,6 +32,7 @@ const TEXT = {
     hint: ["Bloqué ? ", "Lune", " a un indice pour vous."],
     hintAsk: "Un indice pour réparer ce souvenir ?",
     goto: (name: string) => `Y aller : ${name}`,
+    offline: "Guide du musée · hors ligne, archives seulement",
     status: { idle: "Guide du musée · en ligne", thinking: "Lune réfléchit…", speaking: "Lune répond…" },
     mic: { starting: "Autorisez le micro…", recording: "J'écoute… appuyez à nouveau pour terminer.", transcribing: "Transcription en cours…" },
     thoughts: ["Lune réfléchit", "Elle fouille ses souvenirs de 2046", "Elle consulte les archives du musée", "Elle rassemble ses idées"],
@@ -68,6 +71,7 @@ const TEXT = {
     hint: ["Stuck? ", "Lune", " has a hint for you."],
     hintAsk: "A hint to repair this memory?",
     goto: (name: string) => `Go to: ${name}`,
+    offline: "Museum guide · offline, archives only",
     status: { idle: "Museum guide · online", thinking: "Lune is thinking…", speaking: "Lune is answering…" },
     mic: { starting: "Allow the microphone…", recording: "Listening… tap again to finish.", transcribing: "Transcribing…" },
     thoughts: ["Lune is thinking", "She is searching her memories of 2046", "She is checking the museum archives", "She is gathering her thoughts"],
@@ -125,6 +129,7 @@ export default function Guide({ lang }: { lang: Lang }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [status, setStatus] = useState<Status>("idle");
+  const net = useNet();
   const [draft, setDraft] = useState("");
   const [hello, setHello] = useState(false);
   // Quick questions belong to a language: switching mid-visit brings back that language's own (the conversation stays).
@@ -423,13 +428,23 @@ export default function Guide({ lang }: { lang: Lang }) {
       requestAnimationFrame(step);
     });
     let failed = "";
+    let local = false;
     try {
+      if (net === "offline") throw new TypeError("offline");
       for await (const chunk of ask(history, lang, room, ac.signal)) {
         setStatus("speaking");
         full += chunk;
       }
     } catch (err) {
-      if (!ac.signal.aborted) {
+      if (ac.signal.aborted) {
+        // stopped by the visitor
+      } else if (err instanceof TypeError && !full) {
+        // No network (fetch itself failed): answer from the museum's texts instead of an error.
+        local = true;
+        recheck();
+        setStatus("speaking");
+        full = offlineAnswer(q, lang, room);
+      } else {
         console.error("Lune:", err);
         failed = t.lost((err as Error).message);
       }
@@ -441,7 +456,7 @@ export default function Guide({ lang }: { lang: Lang }) {
       abortRef.current = null;
     }
     // Then fresh quick questions from this answer, for the welcome screen next time (ignored if a newer turn started).
-    if (!full.trim() || failed || ac.signal.aborted) return;
+    if (!full.trim() || failed || local || ac.signal.aborted) return;
     const list = await suggest([...history, { role: "assistant", content: full }], lang, room);
     if (!list.length || turn !== turnRef.current) return;
     setSaved({ lang, list });
@@ -525,7 +540,7 @@ export default function Guide({ lang }: { lang: Lang }) {
           <span className="guide__mini" aria-hidden="true" />
           <div className="guide__who">
             <h2 className="guide__name">Lune</h2>
-            <p className="guide__status">{t.status[status]}</p>
+            <p className="guide__status">{status === "idle" && net === "offline" ? t.offline : t.status[status]}</p>
           </div>
           <button type="button" className="guide__icon" aria-label={t.reset} title={t.reset} onClick={reset} disabled={!msgs.length}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -629,7 +644,7 @@ export default function Guide({ lang }: { lang: Lang }) {
                 stopReading();
                 mic.toggle();
               }}
-              disabled={mic.state === "starting" || mic.state === "transcribing"}
+              disabled={mic.state === "starting" || mic.state === "transcribing" || (net === "offline" && mic.state === "idle")}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 {mic.state === "recording" ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />}

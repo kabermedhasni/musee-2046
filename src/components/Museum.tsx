@@ -6,7 +6,7 @@ import { createMusic, type Music } from "@/audio/music";
 import { createNarrator, textOf, type Narrator } from "@/audio/narrator";
 import { script } from "@/audio/script";
 import type { Engine } from "@/engine/start";
-import { cardStage, visit, type Lang } from "@/content/visit";
+import { CROSSING_URL, cardStage, visit, type Lang } from "@/content/visit";
 import Repair, { FRAGILE } from "./Repair";
 import Sky from "./Sky";
 
@@ -425,6 +425,11 @@ export default function Museum({ lang, onLang }: { lang: Lang; onLang: (lang: La
                   </p>
                   <h3 data-split>{c.title}</h3>
                   <p data-lines>{c.text}</p>
+                  {c.link && (
+                    <a className="card__link" href={`${CROSSING_URL}/?lang=${lang}`} target="_blank" rel="noreferrer">
+                      {c.link} <span aria-hidden="true">→</span>
+                    </a>
+                  )}
                 </article>
               );
             })}
