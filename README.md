@@ -61,6 +61,7 @@ Le musée reste utile quand le réseau disparaît, et le dit clairement.
 - Sans JavaScript ou sans WebGL, la page s'affiche directement en mode calme.
 - Navigation au clavier, plan de la visite en boîte de dialogue native, contrastes vérifiés, `lang="fr"`.
 
+
 ## Licence
 
 Code sous licence MIT. Polices Big Shoulders et Newsreader sous licence SIL OFL, auto-hébergées. Aucune image externe : tout le décor est généré par le code. Tout ce qui est daté après 2026 est une fiction, signalée comme telle sur la page ; les faits réels sont sourcés dans le site.
